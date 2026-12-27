@@ -12,7 +12,6 @@ enum Paths {
     }()
     static let settings = home.appendingPathComponent("settings.json")
     static let usage = home.appendingPathComponent("usage.json")
-    static let azureVoices = home.appendingPathComponent("azure-voices.json")
     static let python = home.appendingPathComponent("venv/bin/python")
     static let modelSnapshots = home
         .appendingPathComponent("huggingface/hub/models--hexgrad--Kokoro-82M/snapshots")
