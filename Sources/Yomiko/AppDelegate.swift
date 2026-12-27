@@ -141,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         label.frame = NSRect(x: 0, y: 0, width: 230, height: 36)
         let alert = NSAlert()
         alert.messageText = tr("按下新的快捷键", "Press the new shortcut", "新しいショートカットを押してください")
-        alert.informativeText = tr("需要包含 ⌘、⌥ 或 ⌃，例如 ⌃⌥X。", "It must include ⌘, ⌥ or ⌃, for example ⌃⌥X.", "⌘、⌥、⌃ のいずれかを含めてください（例：⌃⌥X）。")
+        alert.informativeText = tr("需要包含 ⌘、⌥ 或 ⌃，例如 ⌥R。", "It must include ⌘, ⌥ or ⌃, for example ⌥R.", "⌘、⌥、⌃ のいずれかを含めてください（例：⌥R）。")
         alert.accessoryView = label
         alert.addButton(withTitle: tr("保存", "Save", "保存"))
         alert.addButton(withTitle: tr("取消", "Cancel", "キャンセル"))
