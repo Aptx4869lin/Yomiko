@@ -34,7 +34,7 @@ The name comes from the Japanese 読み (*yomi*), "reading".
 |---|---|---|
 | Internet | Only during installation | Always |
 | Your text | Stays on your Mac | Is sent to Microsoft |
-| Cost | Free | Free up to 500,000 characters a month on Azure's F0 tier |
+| Cost | Free | Free up to 500K (500,000) characters a month on Azure's F0 tier; paid resources work too |
 | Memory | About 0.8 GB while in use | About 13 MB |
 | Disk space | About 3 GB | A few MB |
 | Setup | `make setup` | An Azure account and key |
@@ -104,7 +104,8 @@ make install
 *System Settings → Privacy & Security → Accessibility*. macOS requires this before an app may read the text you
 select in other apps.
 
-If you skipped step 3, a warning triangle is normal at first; it goes away once Azure is set up.
+If you skipped step 3, the cloud voice window opens at first launch. Enter your key as described in
+[Use Azure voices](#use-azure-voices) and Yomiko is ready.
 
 ## Use
 
@@ -137,10 +138,15 @@ a voice under *Voice → Multilingual Voice*. It then reads Chinese, English and
 **Japanese does not sound good with these voices**, so leave this off if you mostly read Japanese.
 Yomiko marks the language of each sentence for Azure, which adds about 30 characters per mark to the usage.
 
-A ring in the menu shows how much of the free quota is used. It turns orange at 80 % and red at 95 %, and Yomiko asks
+A ring in the menu shows how much of this month's quota is used, with the numbers in its submenu. It turns orange at 80 % and red at 95 %, and Yomiko asks
 before going past 95 %.
 
 <img src="docs/usage-en.png" width="380" alt="The usage ring: blue normally, orange over 80 %, red over 95 %">
+
+**Paid resources.** If your Azure resource uses the paid S0 tier, set *Plan* to *Paid S0* in the cloud voice window and
+enter a monthly limit, such as `2M`. Leave it empty for no limit; the menu then shows only the count, and Yomiko does not
+warn you. **The limit is only a reminder and cannot stop Azure from charging you.** To control costs, set up a budget
+alert in Azure.
 
 Two things to know:
 
@@ -213,7 +219,7 @@ Interface texts are written in all three languages where they are used, with `tr
 | `idleMinutes` | `10` | unload the local model after this long; `0` keeps it loaded |
 | `azureRegion`, `azureVoices` | | set from the app |
 | `azureSingleVoice` | | multilingual voice for everything; empty for a voice per language |
-| `azureMonthlyLimit` | `500000` | for paid resources: your own limit, or `0` for none |
+| `azurePaid`, `azureMonthlyLimit` | | plan and monthly limit of a paid resource, set from the app |
 | `hotKey` | ⌥R | set from the app |
 
 </details>

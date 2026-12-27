@@ -4,7 +4,20 @@ import SwiftUI
 /// Everything about the cloud voice: switching, reading, quota and its menu items.
 extension AppDelegate {
     var usesCloud: Bool { settings.raw["source"] as? String == "azure" }
-    var azureLimit: Int { (settings.raw["azureMonthlyLimit"] as? NSNumber)?.intValue ?? AzureSpeech.freeCharacters }
+    /// A limit other than the free one also means a paid resource, for settings edited by hand.
+    var azurePaid: Bool { settings.raw["azurePaid"] as? Bool ?? (azureOwnLimit.map { $0 != AzureSpeech.freeCharacters } ?? false) }
+    private var azureOwnLimit: Int? { (settings.raw["azureMonthlyLimit"] as? NSNumber)?.intValue }
+    /// Characters per month; 0 means no limit.
+    var azureLimit: Int { azurePaid ? max(0, azureOwnLimit ?? 0) : AzureSpeech.freeCharacters }
+
+    /// `limit` is nil for the free tier.
+    func setAzurePlan(limit: Int?) {
+        let before = azureLimit
+        settings.set("azurePaid", limit != nil)
+        if let limit { settings.set("azureMonthlyLimit", limit) }
+        if azureLimit != before { usage["azure"].allowOver = false }  // ask again at the new limit
+    }
+
     var azureRegion: String { settings.raw["azureRegion"] as? String ?? "japaneast" }
     var speed: Double { (settings.raw["speed"] as? NSNumber)?.doubleValue ?? 1 }
 
@@ -39,9 +52,21 @@ extension AppDelegate {
     }
 
     @objc func pickSource(_ i: NSMenuItem) {
-        guard let s = i.representedObject as? String, s != (usesCloud ? "azure" : "local") else { return }
+        guard let s = i.representedObject as? String else { return }
+        if s == "local" && !Paths.isBackendInstalled { return explainLocalVoice() }
+        if case .needsVoice = state {} else if s == (usesCloud ? "azure" : "local") { return }
         if s == "azure" && !Keychain.exists("azure") { return openCloudSettings() }
         use(source: s)
+    }
+
+    private func explainLocalVoice() {
+        let a = NSAlert()
+        a.messageText = tr("本地语音还没安装", "The local voice is not installed", "ローカル音声はまだインストールされていません")
+        a.informativeText = tr("在终端里进入 Yomiko 的项目文件夹，运行 make setup，约占 3 GB 磁盘空间。装好后再选一次「本地 Kokoro」。",
+                               "In Terminal, go to the Yomiko project folder and run make setup. It takes about 3 GB of disk space. Then choose Local Kokoro again.",
+                               "ターミナルで Yomiko のプロジェクトフォルダに移動し、make setup を実行してください（約 3 GB）。完了後、もう一度「ローカル Kokoro」を選んでください。")
+        NSApp.activate(ignoringOtherApps: true)
+        a.runModal()
     }
 
     // MARK: - Reading
@@ -61,10 +86,14 @@ extension AppDelegate {
            !confirm(tr("这段文字有 \(text.count) 个字", "This text has \(text.count) characters", "このテキストは \(text.count) 文字あります"), tr("会用掉约 \(Usage.short(cost)) 字符的 Azure 额度。确定要朗读吗？", "Reading it uses about \(Usage.short(cost)) characters of your Azure quota. Read it?", "Azure の利用枠を約 \(Usage.short(cost)) 文字使います。読み上げますか？"), tr("朗读", "Read", "読み上げる")) { return }
         if usage.wouldExceed(cost, service: "azure", limit: azureLimit) {
             let used = usage["azure"].used
-            guard confirm(tr("本月 Azure 额度快用完了", "This month's Azure quota is almost used up", "今月の Azure 利用枠が残りわずかです"),
-                          tr("已用 \(Usage.short(used))，这次约需 \(Usage.short(cost))，上限 \(Usage.short(azureLimit))。免费 F0 资源超出后可能无法朗读，付费资源会产生费用。",
-                             "\(Usage.short(used)) used, about \(Usage.short(cost)) needed now, limit \(Usage.short(azureLimit)). Beyond the limit, a free F0 resource may stop working and a paid one costs money.",
-                             "使用済み \(Usage.short(used))、今回は約 \(Usage.short(cost))、上限 \(Usage.short(azureLimit))。上限を超えると、無料の F0 では読み上げできなくなる場合があり、有料リソースでは料金が発生します。"), tr("本月继续使用", "Continue This Month", "今月は続ける")) else { return }
+            let numbers = tr("已用 \(Usage.short(used))，这次约需 \(Usage.short(cost))，上限 \(Usage.short(azureLimit))。",
+                             "\(Usage.short(used)) used, about \(Usage.short(cost)) needed now, limit \(Usage.short(azureLimit)). ",
+                             "使用済み \(Usage.short(used))、今回は約 \(Usage.short(cost))、上限 \(Usage.short(azureLimit))。")
+            let effect = azurePaid
+                ? tr("这是你自己设的上限，继续使用会产生费用。", "This is the limit you set. Going on costs money.", "これはご自身で設定した上限です。続けると料金が発生します。")
+                : tr("免费额度用完后可能无法朗读。", "Azure may stop reading once the free quota is used up.", "無料枠を使い切ると、読み上げできなくなる場合があります。")
+            guard confirm(tr("本月 Azure 用量快到上限了", "This month's Azure usage is close to the limit", "今月の Azure 使用量が上限に近づいています"),
+                          numbers + effect, tr("本月继续使用", "Continue This Month", "今月は続ける")) else { return }
             usage["azure"].allowOver = true
         }
         let api = AzureSpeech(key: key, region: azureRegion)
@@ -114,7 +143,8 @@ extension AppDelegate {
             guard let saved = Keychain.read("azure") else { throw CloudError(message: tr("请先粘贴密钥", "Paste the key first", "先にキーを貼り付けてください")) }
             return saved
         }
-        let model = CloudSettingsModel(region: azureRegion, hasSavedKey: Keychain.exists("azure"), test: { [weak self] typed, region in
+        let model = CloudSettingsModel(region: azureRegion, hasSavedKey: Keychain.exists("azure"), paid: azurePaid, limit: azurePaid ? azureLimit : 0,
+                                       localInstalled: Paths.isBackendInstalled, test: { [weak self] typed, region in
             guard let self else { return }
             let api = AzureSpeech(key: try resolve(typed), region: region)
             let sample = tr("你好，这是 Azure 的声音。", "Hello, this is a voice from Azure.", "こんにちは。Azure の音声です。")
@@ -124,7 +154,7 @@ extension AppDelegate {
                 try await api.synthesize(chunk, voice: self.azureSingleVoice ?? self.azureVoice(language), speed: 1)
             }
             try await self.preview.play(audio)
-        }, save: { [weak self] typed, region in
+        }, save: { [weak self] typed, region, limit in
             guard let self else { return }
             let key = try resolve(typed)
             let voices = try await AzureSpeech(key: key, region: region).voices()
@@ -133,6 +163,7 @@ extension AppDelegate {
             try? JSONEncoder().encode(voices).write(to: Paths.azureVoices, options: .atomic)
             self.settings = Settings()
             self.settings.set("azureRegion", region)
+            self.setAzurePlan(limit: limit)
             self.use(source: "azure")
         }, remove: { [weak self] in
             Keychain.delete("azure")
@@ -166,20 +197,21 @@ extension AppDelegate {
     // MARK: - Menu
 
     func sourceMenuItem() -> NSMenuItem {
+        let chosen = usesCloud || Paths.isBackendInstalled
         let local = tr("本地 Kokoro", "Local Kokoro", "ローカル Kokoro"), azure = tr("微软 Azure", "Microsoft Azure", "Microsoft Azure")
         let sub = NSMenu()
         for (title, id) in [(local, "local"), (azure, "azure")] {
             let i = NSMenuItem(title: title, action: #selector(pickSource(_:)), keyEquivalent: "")
             i.target = self
             i.representedObject = id
-            i.state = (id == "azure") == usesCloud ? .on : .off
+            i.state = chosen && (id == "azure") == usesCloud ? .on : .off
             sub.addItem(i)
         }
         sub.addItem(.separator())
         let setUp = NSMenuItem(title: tr("设置云端语音…", "Set Up Cloud Voice…", "クラウド音声を設定…"), action: #selector(openCloudSettings), keyEquivalent: "")
         setUp.target = self
         sub.addItem(setUp)
-        let now = usesCloud ? azure : local
+        let now = usesCloud ? azure : chosen ? local : tr("未设置", "Not Set Up", "未設定")
         let item = NSMenuItem(title: tr("语音来源：\(now)", "Voice Source: \(now)", "音声の種類：\(now)"), action: nil, keyEquivalent: "")
         item.submenu = sub
         return item
@@ -188,13 +220,15 @@ extension AppDelegate {
     func addUsage(to menu: NSMenu) {
         guard usesCloud else { return }
         let used = usage["azure"].used, fraction = azureLimit > 0 ? Double(used) / Double(azureLimit) : 0
-        let amount = "\(Usage.short(used)) / \(Usage.short(azureLimit))"
+        // Without a limit (0) there is no percentage, so the count itself is shown.
+        let limited = azureLimit > 0
+        let amount = limited ? String(format: "%.1f%%", fraction * 100) : Usage.short(used)
+        let count = limited ? "\(Usage.short(used)) / \(Usage.short(azureLimit))" : Usage.short(used)
         let item = NSMenuItem(title: tr("本月用量　\(amount)", "This Month: \(amount)", "今月の使用量　\(amount)"), action: nil, keyEquivalent: "")
         item.image = .ring(fraction)
-        let percent = String(format: "%.1f", fraction * 100)
         let sub = NSMenu()
         sub.autoenablesItems = false
-        for note in [tr("已用 \(percent)%，由本程序统计", "\(percent)% used, counted by Yomiko", "\(percent)% 使用済み（Yomiko による集計）"), tr("每个汉字按 2 个字符计算", "Each Chinese character or kanji counts as 2", "漢字は 1 字を 2 文字として計算")] {
+        for note in [tr("已用 \(count) 字符", "\(count) characters used", "\(count) 文字を使用"), tr("每个汉字按 2 个字符计算", "Each Chinese character or kanji counts as 2", "漢字は 1 字を 2 文字として計算")] {
             let n = NSMenuItem(title: note, action: nil, keyEquivalent: "")
             n.isEnabled = false
             sub.addItem(n)

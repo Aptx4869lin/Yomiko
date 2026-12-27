@@ -160,11 +160,12 @@ final class UsageTests: XCTestCase {
     func testShortNumbers() {
         defer { InterfaceLanguage.current = .zh }
         InterfaceLanguage.current = .en
-        XCTAssertEqual([9_999, 82_500, 500_000, 1_500_000].map(Usage.short), ["9999", "82.5K", "500K", "1.5M"])
+        XCTAssertEqual([0, 999, 1_000, 6_049, 82_500, 500_000, 999_999, 1_500_000, 2_000_000_000].map(Usage.short),
+                       ["0", "999", "1K", "6K", "82.5K", "500K", "1M", "1.5M", "2B"])
         InterfaceLanguage.current = .ja
-        XCTAssertEqual(Usage.short(82_000), "8.2万")
+        XCTAssertEqual(Usage.short(82_000), "82K")
         InterfaceLanguage.current = .zh
-        XCTAssertEqual([0, 9_999, 82_000, 500_000].map(Usage.short), ["0", "9999", "8.2 万", "50 万"])
+        XCTAssertEqual([0, 9_999, 82_000, 500_000].map(Usage.short), ["0", "10K", "82K", "500K"])
     }
     @MainActor
     func testRejectedRequestsAreNotCounted() async {
@@ -246,7 +247,7 @@ final class CloudSpeakerTests: XCTestCase {
                     HStack(spacing: 8) {
                         Image(nsImage: .ring(Double(used) / 500_000))
                         Text(tr("本月用量", "This Month:", "今月の使用量"))
-                        Text("\(Usage.short(used)) / \(Usage.short(500_000))")
+                        Text(String(format: "%.1f%%", Double(used) / 5_000))
                         Spacer()
                         Text(label).foregroundColor(.gray)
                     }
@@ -261,9 +262,10 @@ final class CloudSpeakerTests: XCTestCase {
             try NSBitmapImageRep(data: renderer.nsImage!.tiffRepresentation!)!.representation(using: .png, properties: [:])!
                 .write(to: URL(fileURLWithPath: "\(out)/usage-\(language).png"))
             for (i, status) in [CloudSettingsModel.Status.none, .ok(tr("连接成功", "It works", "接続できました")), .failed(tr("密钥不对，或者区域选错了", "The key or the region is wrong", "キーまたはリージョンが正しくありません"))].enumerated() {
-                let m = CloudSettingsModel(region: "japaneast", hasSavedKey: i > 0, test: nop, save: nop, remove: {})
+                let m = CloudSettingsModel(region: "japaneast", hasSavedKey: i > 0, localInstalled: i > 0, test: nop, save: { _, _, _ in }, remove: {})
                 m.status = status
-                let w = NSWindow(contentViewController: NSHostingController(rootView: CloudSettingsView(model: m)))
+                if i == 2 { m.paid = true; m.limit = "2M" }
+                let w = RetinaWindow(contentViewController: NSHostingController(rootView: CloudSettingsView(model: m)))
                 w.appearance = NSAppearance(named: .aqua)
                 w.setContentSize(w.contentView!.fittingSize)
                 w.layoutIfNeeded()
@@ -275,11 +277,36 @@ final class CloudSpeakerTests: XCTestCase {
     }
 }
 
+/// Draws at 2x whatever the current screen is, so that the pictures in docs/ stay sharp.
+private final class RetinaWindow: NSWindow {
+    override var backingScaleFactor: CGFloat { 2 }
+}
+
+@MainActor
+final class PlanTests: XCTestCase {
+    func testLimitIsRead() {
+        XCTAssertEqual(["", " ", "0", "2M", "1.5m", "500 K", "2,000,000", "２００万", "1B"].map(Usage.parse),
+                       [0, 0, 0, 2_000_000, 1_500_000, 500_000, 2_000_000, 2_000_000, 1_000_000_000])
+        for bad in ["abc", "-1", "2MM", "K", "1e9", "1.2.3", "99999B"] { XCTAssertNil(Usage.parse(bad), bad) }
+        XCTAssertEqual([0, 2_000_000, 1_234_567].map(CloudSettingsModel.text), ["", "2M", "1234567"])
+    }
+    func testPlanIsSaved() async throws {
+        var saved: [Int?] = []
+        let m = CloudSettingsModel(region: "japaneast", hasSavedKey: true, test: { _, _ in }, save: { saved.append($2) }, remove: {})
+        func wait() async throws { while case .working = m.status { try await Task.sleep(nanoseconds: 5_000_000) } }
+        m.limit = "abc"; m.saveAndUse(); try await wait()          // ignored while the plan is free
+        m.paid = true; m.saveAndUse(); try await wait()            // refused
+        if case .failed = m.status {} else { XCTFail("a wrong limit must be refused") }
+        m.limit = "2M"; m.saveAndUse(); try await wait()
+        m.limit = ""; m.saveAndUse(); try await wait()
+        XCTAssertEqual(saved, [nil, 2_000_000, 0])
+    }
+}
+
 @MainActor
 final class MenuTests: XCTestCase {
     func testMenuFollowsTheSource() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         setenv("YOMIKO_HOME", home.path, 1)
         // Stop here rather than touch the settings of an installed copy.
@@ -294,17 +321,40 @@ final class MenuTests: XCTestCase {
         func deep(_ m: NSMenu) -> [NSMenuItem] { m.items.flatMap { [$0] + ($0.submenu.map(deep) ?? []) } }
         func has(_ title: String) -> Bool { _ = titles(); return deep(menu).contains { $0.title == title } }
         XCTAssertFalse(titles().contains { $0.hasPrefix("本月用量") })
+
+        // Nothing is installed in this empty folder: offer the set-up window instead of showing an error.
+        app.startSelectedSource()
+        defer { app.cloudWindow?.close() }
+        guard case .needsVoice = app.state else { return XCTFail("no voice is not an error") }
+        XCTAssertEqual(app.cloudWindow?.isVisible, true)
+        XCTAssertEqual(titles().filter { !$0.isEmpty && !$0.contains("辅助功能") },
+                       ["还没有可用的语音", "设置云端语音…", "语音来源：未设置", "语速：1.0×", "设置 (Settings)", "退出"])
+        app.use(source: "azure")  // what saving a key does
+        XCTAssertEqual(titles().first, "就绪：选中文字后按 ⌥R")
+        app.settings.set("source", "local")
+
         XCTAssertTrue(has("更改快捷键（⌥R）…"))
         app.settings.set("hotKey", HotKey(code: 1, mods: 2048, name: "⌥S").json)
         XCTAssertTrue(has("更改快捷键（⌥S）…"))
 
         app.settings.set("source", "azure")
         app.usage.add(82_000, to: "azure")
-        XCTAssertTrue(titles().contains("本月用量　8.2 万 / 50 万"))
+        XCTAssertTrue(titles().contains("本月用量　16.4%"))
+        XCTAssertTrue(has("已用 82K / 500K 字符"))
+        app.setAzurePlan(limit: 2_000_000)
+        XCTAssertTrue(titles().contains("本月用量　4.1%"))
+        XCTAssertTrue(has("已用 82K / 2M 字符"))
+        app.usage["azure"].allowOver = true
+        app.setAzurePlan(limit: 0)
+        XCTAssertFalse(app.usage["azure"].allowOver)
+        XCTAssertTrue(titles().contains("本月用量　82K"))
+        XCTAssertTrue(has("已用 82K 字符"))
+        app.setAzurePlan(limit: nil)
+        XCTAssertEqual(app.azureLimit, 500_000)
         XCTAssertNotNil(menu.items.first { $0.title.hasPrefix("本月用量") }?.image)
 
         let main = titles().filter { !$0.isEmpty && !$0.contains("辅助功能") }  // shown only while the permission is missing
-        XCTAssertEqual(main, ["就绪：选中文字后按 ⌥S", "本月用量　8.2 万 / 50 万", "语音来源：微软 Azure", "音色：按语言", "语速：1.0×", "设置 (Settings)", "退出"])
+        XCTAssertEqual(main, ["就绪：选中文字后按 ⌥S", "本月用量　16.4%", "语音来源：微软 Azure", "音色：按语言", "语速：1.0×", "设置 (Settings)", "退出"])
         XCTAssertEqual(menu.items.first { $0.title == "设置 (Settings)" }?.submenu?.items.map(\.title),
                        ["更改快捷键（⌥S）…", "界面语言 (Language)"])
         XCTAssertEqual(menu.items.first { $0.title.hasPrefix("语音来源") }?.submenu?.items.map(\.title), ["本地 Kokoro", "微软 Azure", "", "设置云端语音…"])
@@ -337,7 +387,7 @@ final class MenuTests: XCTestCase {
             XCTAssertEqual(titles().last, quit)
             for source in ["azure", "local"] {
                 app.settings.set("source", source)
-                for state in [AppDelegate.State.loading, .idle, .speaking, .failed("x")] {
+                for state in [AppDelegate.State.loading, .idle, .speaking, .needsVoice, .failed("x")] {
                     app.state = state
                     _ = titles()
                     let all = allTitles(menu).filter { $0 != "中文" && $0 != "日本語" }

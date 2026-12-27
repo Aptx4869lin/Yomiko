@@ -4,7 +4,8 @@ import Carbon.HIToolbox
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    enum State { case loading, idle, speaking, failed(String) }
+    /// `needsVoice`: neither the local voice nor Azure has been set up yet.
+    enum State { case loading, idle, speaking, needsVoice, failed(String) }
     var state = State.loading { didSet { refreshIcon() } }
     var settings = Settings()
     let voice = SpeechService()
@@ -54,15 +55,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         setUpCloud()
         installEditMenu()
-        if usesCloud { state = .idle } else { startVoice() }
+        startSelectedSource()
         if !AXIsProcessTrusted() { askPermission() }
     }
 
     func applicationWillTerminate(_ n: Notification) { voice.shutdown() }
 
+    /// Without any voice, the first thing to see is the window for setting one up, not an error.
+    func startSelectedSource() {
+        if usesCloud { state = .idle } else { startVoice() }
+        if case .needsVoice = state { openCloudSettings() }
+    }
+
     @objc func startVoice() {
         guard Paths.isBackendInstalled else {
-            state = .failed(tr("尚未安装语音环境，请先运行 make setup", "The local voice is not installed. Run make setup first.", "ローカル音声が未インストールです。先に make setup を実行してください"))
+            state = .needsVoice
             return
         }
         state = .loading
@@ -74,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch state {
         case .loading: (symbol, tip) = ("hourglass", tr("正在加载模型…", "Loading the model…", "モデルを読み込み中…"))
         case .idle: (symbol, tip) = ("waveform", tr("就绪", "Ready", "準備完了"))
+        case .needsVoice: (symbol, tip) = ("waveform", tr("请先设置语音", "Set up a voice first", "先に音声を設定してください"))
         case .speaking: (symbol, tip) = ("speaker.wave.3.fill", tr("正在朗读", "Reading", "読み上げ中"))
         case .failed: (symbol, tip) = ("exclamationmark.triangle", tr("出错了", "Something went wrong", "エラーが発生しました"))
         }
@@ -104,7 +112,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func speak(_ text: String) {
-        if usesCloud { speakWithCloud(text) } else { voice.send(["text": text]) }
+        if usesCloud { return speakWithCloud(text) }
+        if case .needsVoice = state {
+            startVoice()  // it may have been installed in the meantime
+            if case .needsVoice = state { return openCloudSettings() }
+        }
+        voice.send(["text": text])
     }
 
     @objc func stop() {
@@ -191,6 +204,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .loading: add(tr("正在加载模型…", "Loading the model…", "モデルを読み込み中…"), nil, to: menu)
         case .idle: add(hotKeyOK ? tr("就绪：选中文字后按 \(key)", "Ready: select text and press \(key)", "準備完了：テキストを選択して \(key)") : tr("快捷键 \(key) 被占用，请更改", "\(key) is used by another app. Change it.", "\(key) は他のアプリが使用中です。変更してください"), nil, to: menu)
         case .speaking: add(tr("停止朗读", "Stop Reading", "読み上げを停止"), #selector(stop), to: menu)
+        case .needsVoice:
+            add(tr("还没有可用的语音", "No voice has been set up yet", "使える音声がまだありません"), nil, to: menu)
+            add(tr("设置云端语音…", "Set Up Cloud Voice…", "クラウド音声を設定…"), #selector(openCloudSettings), to: menu)
         case .failed(let e):
             add(tr("出错：", "Error: ", "エラー：") + String(e.prefix(60)), nil, to: menu)
             if usesCloud {
@@ -242,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     }
                 }
             }
-        } else {
+        } else if Paths.isBackendInstalled {
             let voices = availableVoices()
             let keys: [Language: (String, String, String)] = [
                 .chinese: ("chineseVoice", "z", "zf_xiaoni"), .english: ("englishVoice", "a", "af_heart"),

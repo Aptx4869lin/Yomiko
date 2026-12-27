@@ -3,9 +3,12 @@ import Foundation
 enum Paths {
     /// Python environment, model and settings. Override with YOMIKO_HOME.
     static let home: URL = {
-        if let p = ProcessInfo.processInfo.environment["YOMIKO_HOME"] { return URL(fileURLWithPath: p) }
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appendingPathComponent("Yomiko")
+        let files = FileManager.default
+        let url = ProcessInfo.processInfo.environment["YOMIKO_HOME"].map { URL(fileURLWithPath: $0) }
+            ?? files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Yomiko")
+        // "make setup" creates it too, but people who only use Azure skip that step.
+        try? files.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
     }()
     static let settings = home.appendingPathComponent("settings.json")
     static let usage = home.appendingPathComponent("usage.json")
