@@ -4,224 +4,211 @@
 
 # Yomiko
 
-**Select text anywhere on your Mac, press ⌥R, and hear it.**
+**在 Mac 上选中文字，按 ⌥R，马上读给你听。**
 
-English | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+简体中文 | [English](README.en.md) | [日本語](README.ja.md)
 
 </div>
 
-Yomiko is a small, free menu bar app that reads the selected text aloud. By default the speech is made on your own
-Mac by the open [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voice model: no account, no fee, no internet.
-If you prefer, it can use Microsoft Azure voices with your own key instead.
+Yomiko 是一个免费的菜单栏小工具，用来朗读你选中的文字。默认使用开源语音模型
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)，声音直接在你的 Mac 上生成：不用注册、不花钱、不联网。
+你也可以填入自己的密钥，改用微软 Azure 的云端语音。
 
-The name comes from the Japanese 読み (*yomi*), "reading".
+名字取自日语「読み」（yomi），意思是“读”。
 
-> **Before you install:** there is no ready-made download yet. You build the app yourself with a few commands,
-> or [let an AI agent do it](#let-an-ai-agent-do-it).
+> **安装前请注意**：目前没有现成的安装包，需要在终端里运行几条命令，自己编译，
+> 也可以[交给 AI 智能体安装](#交给-ai-智能体安装)。
 
-## What it does
+## 能做什么
 
-- **Works in most apps**: browsers, PDFs, notes, chat; anywhere you can select and copy text
-- **Chinese, English and Japanese**, detected automatically, including English words inside Chinese text
-- **Starts quickly**: playback begins while the rest is still being made
-- **Private by default**: with the local voice, the text never leaves your Mac
-- **Light**: the local model is unloaded after 10 idle minutes; with Azure it is not loaded at all
-- **Adjustable**: voice, speed, shortcut and menu language (English, Chinese, Japanese) can be changed
+- **大多数软件里都能用**：浏览器、PDF、笔记、聊天软件，只要文字能选中、能复制
+- **自动识别中文、英语、日语**，中文里夹的英文单词也会读
+- **开口快**：边生成边播放，不用等全文处理完
+- **默认不上传**：使用本地语音时，文字不会离开你的 Mac
+- **省内存**：本地模型闲置 10 分钟自动释放；使用 Azure 时完全不加载
+- **可以调整**：音色、语速、快捷键和界面语言（中文、英语、日语）都能在菜单里改
 
-## Local or Azure?
+## 选本地还是 Azure？
 
-| | Local Kokoro (default) | Microsoft Azure (optional) |
+| | 本地 Kokoro（默认） | 微软 Azure（可选） |
 |---|---|---|
-| Internet | Only during installation | Always |
-| Your text | Stays on your Mac | Is sent to Microsoft |
-| Cost | Free | Free up to 500,000 characters a month on Azure's F0 tier |
-| Memory | About 0.8 GB while in use | About 13 MB |
-| Disk space | About 3 GB | A few MB |
-| Setup | `make setup` | An Azure account and key |
+| 联网 | 只有安装时需要 | 一直需要 |
+| 你的文字 | 留在本机 | 会发送给微软 |
+| 费用 | 免费 | Azure 的 F0 层每月免费 50 万字符 |
+| 内存 | 使用时约 0.8 GB | 约 13 MB |
+| 磁盘空间 | 约 3 GB | 几 MB |
+| 准备工作 | 运行 `make setup` | 需要 Azure 账号和密钥 |
 
-Memory was measured on an M1 Mac with 8 GB.
+内存数据在 8 GB 内存的 M1 Mac 上测得。
 
-## Install
+## 安装
 
-You need a Mac with Apple silicon (M1 or later) and macOS 13 or later.
+需要 Apple 芯片的 Mac（M1 或更新），系统为 macOS 13 或更高版本。
 
-> **Not fully tested:** the complete installation, `make setup` in particular, has not yet been run from start to
-> finish on a clean Mac. Building the app from a fresh copy has been tested. If a step fails, please open an issue
-> with the error message.
+> **未实测安装**：完整的安装流程，尤其是 `make setup`，还没有在全新的 Mac 上从头到尾实测过；
+> 目前只测过用干净的代码副本编译。如果某一步失败，欢迎带上错误信息提交 issue。
 
-### Let an AI agent do it
+### 交给 AI 智能体安装
 
-If you use a coding agent that can run commands on your Mac, such as Claude Code or Codex, paste this:
+如果你在用能在 Mac 上运行命令的 AI 智能体，例如 Claude Code 或 Codex，把下面这段话复制给它：
 
 ```text
-Install Yomiko on this Mac from https://github.com/Aptx4869lin/Yomiko
+请在这台 Mac 上安装 Yomiko：https://github.com/Aptx4869lin/Yomiko
 
-1. Read the README first. Check that this is an Apple silicon Mac with macOS 13 or later.
-2. Ask me whether I want the local voice (free and offline, about 3 GB on disk) or only Microsoft Azure.
-3. Check for the Xcode Command Line Tools and, for the local voice, Python 3.12 or uv.
-   Tell me what is missing and ask before installing it.
-4. Clone the repository into a folder I agree to. Run "make setup" only if I want the local voice,
-   then run "make install".
-5. Open /Applications/Yomiko.app and tell me how to allow it under
-   System Settings > Privacy & Security > Accessibility. I will do that step myself.
-6. Do not ask for my Mac password or Azure key. I will enter them myself, never in this chat.
-7. If a step fails, show me the error and explain it before trying something else.
+1. 先阅读 README.md，确认这台电脑是 Apple 芯片，系统是 macOS 13 或更高版本。
+2. 问我要用本地语音（免费、离线，约占 3 GB 磁盘空间），还是只用微软 Azure。
+3. 检查有没有 Xcode Command Line Tools；用本地语音的话，再检查有没有 Python 3.12 或 uv。
+   缺什么先告诉我，我同意后再安装。
+4. 把仓库克隆到我同意的文件夹。只有我选了本地语音才运行 make setup，然后运行 make install。
+5. 打开 /Applications/Yomiko.app，告诉我怎么在「系统设置 → 隐私与安全性 → 辅助功能」里允许它，
+   这一步由我自己操作。
+6. 不要向我索要 Mac 密码或 Azure 密钥，我会自己输入，不会发到对话里。
+7. 如果某一步失败，先把错误给我看并解释原因，再尝试别的办法。
 
-When you are done, tell me how to use Yomiko.
+装好后，告诉我怎么使用。
 ```
 
-### Do it yourself
+### 自己动手安装
 
-**1. Install the tools**, if you do not have them yet. In Terminal:
+**1. 安装工具**（装过的可以跳过）。打开「终端」，运行：
 
 ```bash
 xcode-select --install
 ```
 
-The local voice also needs Python 3.12, from [python.org](https://www.python.org/downloads/macos/) or
-[uv](https://docs.astral.sh/uv/).
+使用本地语音还需要 Python 3.12，可以从 [python.org](https://www.python.org/downloads/macos/) 下载，或者安装
+[uv](https://docs.astral.sh/uv/)。
 
-**2. Download Yomiko:**
+**2. 下载 Yomiko：**
 
 ```bash
 git clone https://github.com/Aptx4869lin/Yomiko.git
 cd Yomiko
 ```
 
-**3. Download the local voice**, about 3 GB on disk. Skip this if you only want Azure.
+**3. 下载本地语音**，约占 3 GB 磁盘空间。只想用 Azure 的可以跳过这一步。
 
 ```bash
 make setup
 ```
 
-**4. Build and install the app:**
+**4. 编译并安装：**
 
 ```bash
 make install
 ```
 
-**5. Open Yomiko** from the Applications folder and allow it under
-*System Settings → Privacy & Security → Accessibility*. macOS requires this before an app may read the text you
-select in other apps.
+**5. 打开「应用程序」里的 Yomiko**，在「系统设置 → 隐私与安全性 → 辅助功能」里允许它。
+macOS 要求先授权，程序才能读取你在其他软件里选中的文字。
 
-If you skipped step 3, a warning triangle is normal at first; it goes away once Azure is set up.
+如果跳过了第 3 步，刚打开时显示警告三角是正常的，设置好 Azure 后就会消失。
 
-## Use
+## 使用
 
-Select some text and press **⌥R** (Option + R). Press it again to stop, or choose *Stop Reading* in the menu.
-If you select something else and press it, Yomiko switches to the new text.
+选中一段文字，按 **⌥R**（Option + R）就开始读。再按一次停止，也可以在菜单里点「停止朗读」。
+如果选中别的文字再按，就改读新的那段。
 
-The icon in the menu bar shows what is going on:
+菜单栏图标表示当前状态：
 
-| Icon | Meaning |
+| 图标 | 含义 |
 |---|---|
-| Hourglass | Loading the local model, about 10 seconds |
-| Waveform | Ready |
-| Speaker | Reading |
-| Warning triangle | Something went wrong; click it for the reason |
+| 沙漏 | 正在加载本地模型，约 10 秒 |
+| 波形 | 就绪 |
+| 喇叭 | 正在朗读 |
+| 警告三角 | 出错了，点开可以看到原因 |
 
-Click the icon to change the voice source, voice and speed. The shortcut and menu language are under *Settings*. The menu follows the language of
-macOS and is available in English, Chinese and Japanese.
+点击图标可以打开菜单，切换语音来源、换音色、调语速；快捷键和界面语言在「设置」里。界面默认跟随 macOS 的语言。
 
-## Use Azure voices
+## 使用 Azure 语音
 
-<img src="docs/azure-settings-en.png" width="480" alt="The Azure settings window with region, key, test and save buttons">
+<img src="docs/azure-settings-zh.png" width="480" alt="云端语音设置窗口，可选择区域、粘贴密钥、试听和保存">
 
-1. In the [Azure portal](https://portal.azure.com), create a **Speech** resource and choose the **Free F0** pricing tier.
-2. Open its **Keys and Endpoint** page and copy **KEY 1**. Remember the region.
-3. In Yomiko, open *Voice Source → Set Up Cloud Voice…*, choose the same region and paste the key.
-4. Press *Test* to hear it, then *Save and Use* to switch to Azure.
+1. 在 [Azure 门户](https://portal.azure.com)新建「语音服务」资源，定价层选「**免费 F0**」。
+2. 打开它的「密钥和终结点」页面，复制**密钥 1**，并记住所选的区域。
+3. 在 Yomiko 菜单里点「语音来源 → 设置云端语音…」，选择相同的区域，粘贴密钥。
+4. 点「试听」，听到声音后点「保存并使用」。
 
-**Multilingual voice (off by default).** Normally each language has its own voice. For text that mixes languages, choose
-a voice under *Voice → Multilingual Voice*. It then reads Chinese, English and Japanese alike.
-**Japanese does not sound good with these voices**, so leave this off if you mostly read Japanese.
-Yomiko marks the language of each sentence for Azure, which adds about 30 characters per mark to the usage.
+**多语言音色（默认关闭）**：平时每种语言用各自的音色。如果文字里混着几种语言，可以在「音色 → 多语言音色」里选一个，
+中文、英语、日语就都由它来读。**多语言音色读日语的效果不理想**，主要读日语的话建议不要开启。
+Yomiko 会为 Azure 标明每句的语言，每处标记约多算 30 个字符的用量。
 
-A ring in the menu shows how much of the free quota is used. It turns orange at 80 % and red at 95 %, and Yomiko asks
-before going past 95 %.
+菜单里的圆环显示免费额度用了多少：到 80% 变橙色，到 95% 变红色，超过 95% 前会先询问你。
 
-<img src="docs/usage-en.png" width="380" alt="The usage ring: blue normally, orange over 80 %, red over 95 %">
+<img src="docs/usage-zh.png" width="380" alt="用量圆环：平时蓝色，超过 80% 橙色，超过 95% 红色">
 
-Two things to know:
+有两点要知道：
 
-- Azure counts each Chinese character, including kanji, as two, so the free quota is about 250,000 of them.
-- The ring counts only what Yomiko sends. If you use the key elsewhere too, correct the number from the menu.
+- Azure 把每个汉字算作 2 个字符，所以免费额度约等于 25 万个汉字。
+- 圆环只统计 Yomiko 自己的用量。如果这个密钥还用在别处，可以在菜单里校准。
 
-## Privacy
+## 隐私
 
-- With the local voice, your text is processed on your Mac and never sent anywhere.
-- With Azure, the selected text is sent to Microsoft. This happens only after you set it up and switch to it.
-- Yomiko does not store what it reads, and has no analytics or tracking.
-- The Azure key is kept in the macOS keychain, not in a file.
-- If an app does not share its selection, Yomiko briefly sends ⌘C and then restores your clipboard.
+- 使用本地语音时，文字只在你的 Mac 上处理，不会发送到任何地方。
+- 使用 Azure 时，选中的文字会发送给微软。只有你主动设置并切换后才会这样。
+- Yomiko 不保存朗读内容，也没有任何统计或跟踪。
+- Azure 密钥保存在 macOS 钥匙串里，不写入文件。
+- 有的软件不提供选中的文字，这时 Yomiko 会模拟一次 ⌘C，随后还原剪贴板。
 
-## Troubleshooting
+## 常见问题
 
-**⌥R does nothing.** Check that Yomiko is allowed under Accessibility. If it already is, remove it from the list with
-the − button and add it again. This is often needed after rebuilding, because macOS sees the new build as a different app.
+**按 ⌥R 没反应**：先检查「辅助功能」里是否允许了 Yomiko。如果已经允许，用「−」把它删掉再重新添加。
+重新编译后经常需要这样做，因为 macOS 会把新版当成另一个程序。
 
-**⌥R is taken by another app.** Choose another shortcut with *Settings → Change Shortcut…*.
+**⌥R 被别的软件占用**：在菜单里点「设置 → 更改快捷键…」，换一个组合。
 
-**The first reading is slow.** The local model needs about 10 seconds to load at start and after 10 idle minutes.
+**第一次朗读很慢**：本地模型在启动时和闲置 10 分钟后都要重新加载，约 10 秒。
 
-**Some text cannot be read.** Text you cannot select, such as text in an image, is out of reach.
+**有些文字读不了**：无法选中的文字读不了，例如图片里的字。
 
-**Something else.** Look in `~/Library/Logs/Yomiko.log`, or open an issue. The log may contain file paths from your
-Mac, so check it before sharing.
+**其他问题**：查看日志 `~/Library/Logs/Yomiko.log`，或者提交 issue。日志里可能有你电脑上的文件路径，分享前请先看一遍。
 
-## Uninstall
+## 卸载
 
-If you used Azure, first press *Delete Key* in its settings window. Quit Yomiko, then delete
-`/Applications/Yomiko.app` and `~/Library/Application Support/Yomiko`.
+如果用过 Azure，先在云端语音的设置窗口里点「删除密钥」。退出 Yomiko，然后删除 `/Applications/Yomiko.app` 和
+`~/Library/Application Support/Yomiko`。
 
 ---
 
-## For developers
+## 开发
 
 ```bash
-make test    # all tests; no model, network or API key needed
-make run     # build, install and restart the app
-make build   # build/Yomiko.app
+make test    # 全部测试，不需要模型、网络或密钥
+make run     # 编译、安装并重启程序
+make build   # 生成 build/Yomiko.app
 ```
 
-```
-Yomiko (Swift)  ──JSON lines──  supervisor.py  ──JSON lines──  worker.py
-menu, shortcut, selection, Azure     starts and unloads             Kokoro, playback
-```
+程序由三部分组成：Swift 菜单栏程序（也负责 Azure）、启动和卸载模型的 `supervisor.py`、加载模型并播放的 `worker.py`。
+后两个只在使用本地语音时运行。本地语音使用 CPU；GPU 稍快，但要占约 2.2 GB 内存。
 
-Each process exits when the one before it goes away. The Python processes run only with the local voice, which uses
-the CPU; the GPU is slightly faster but needs about 2.2 GB.
+程序默认使用临时签名。如果不想每次编译后重新授权，可以用自己的证书签名：在 `local.mk`（不会被 Git 记录）里写上
+`SIGN_IDENTITY = Apple Development: …`。
 
-The app is signed ad hoc by default. To keep the Accessibility permission between builds, sign with your own
-certificate: put `SIGN_IDENTITY = Apple Development: …` in `local.mk`, which git ignores.
-
-Interface texts are written in all three languages where they are used, with `tr("中文", "English", "日本語")`.
+界面文字用 `tr("中文", "English", "日本語")` 把三种语言写在一起。
 
 <details>
-<summary>Settings file</summary>
+<summary>设置文件</summary>
 
-`~/Library/Application Support/Yomiko/settings.json`:
+`~/Library/Application Support/Yomiko/settings.json`：
 
-| Key | Default | |
+| 键 | 默认值 | 说明 |
 |---|---|---|
-| `source` | `local` | `local` or `azure` |
-| `chineseVoice` | `zf_xiaoni` | local voice, also used for English words inside Chinese text |
-| `englishVoice` | `af_heart` | local voice |
-| `japaneseVoice` | `jf_alpha` | local voice |
-| `speed` | `1.0` | |
-| `language` | `auto` | menu language: `auto`, `en`, `zh` or `ja` |
-| `idleMinutes` | `10` | unload the local model after this long; `0` keeps it loaded |
-| `azureRegion`, `azureVoices` | | set from the app |
-| `azureSingleVoice` | | multilingual voice for everything; empty for a voice per language |
-| `azureMonthlyLimit` | `500000` | for paid resources: your own limit, or `0` for none |
-| `hotKey` | ⌥R | set from the app |
+| `source` | `local` | 语音来源，`local` 或 `azure` |
+| `chineseVoice` | `zf_xiaoni` | 本地中文音色，也用来读中文里夹的英文 |
+| `englishVoice` | `af_heart` | 本地英语音色 |
+| `japaneseVoice` | `jf_alpha` | 本地日语音色 |
+| `speed` | `1.0` | 语速 |
+| `language` | `auto` | 界面语言：`auto`、`zh`、`en` 或 `ja` |
+| `idleMinutes` | `10` | 闲置几分钟后释放本地模型，`0` 表示不释放 |
+| `azureRegion`、`azureVoices` | | 在程序里设置 |
+| `azureSingleVoice` | | 多语言音色，留空表示按语言换音色 |
+| `azureMonthlyLimit` | `500000` | 付费资源可改成自己的上限，`0` 表示不限制 |
+| `hotKey` | ⌥R | 在程序里设置 |
 
 </details>
 
-## License
+## 许可证
 
-[MIT](LICENSE). Yomiko is an independent project, not affiliated with the authors of Kokoro or with Microsoft.
+[MIT](LICENSE)。Yomiko 是独立项目，与 Kokoro 的作者和微软均无关联。
 
-The model and Python packages are downloaded during setup and are not part of this repository. They have their own
-licenses: Kokoro-82M is Apache-2.0, and phonemizer-fork, for example, is GPL-3.0. Check them before distributing a
-bundle that includes them.
+模型和 Python 依赖在安装时下载，不包含在本仓库中，各有自己的许可证：例如 Kokoro-82M 是 Apache-2.0，
+phonemizer-fork 是 GPL-3.0。如果要分发包含它们的安装包，请先确认许可证要求。

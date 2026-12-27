@@ -6,7 +6,7 @@
 
 **Mac でテキストを選択して ⌥R を押すだけ。すぐに読み上げます。**
 
-[English](README.md) | [简体中文](README.zh-CN.md) | 日本語
+[简体中文](README.md) | [English](README.en.md) | 日本語
 
 </div>
 
@@ -174,7 +174,7 @@ Azure を使った場合は、先に設定ウインドウで「キーを削除�
 
 ## 開発
 
-ビルド方法、仕組み、設定ファイルについては[英語版の README](README.md#for-developers) をご覧ください。
+ビルド方法、仕組み、設定ファイルについては[英語版の README](README.en.md#for-developers) をご覧ください。
 
 ## ライセンス
 
