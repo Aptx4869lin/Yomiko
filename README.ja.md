@@ -53,7 +53,7 @@ Apple シリコン（M1 以降）の Mac と macOS 13 以降が必要です。
 Claude Code や Codex など、Mac でコマンドを実行できる AI エージェントを使っている場合は、次の文をそのまま貼り付けてください。
 
 ```text
-この Mac に Yomiko をインストールしてください：https://github.com/Aptx4869lin/yomiko
+この Mac に Yomiko をインストールしてください：https://github.com/Aptx4869lin/Yomiko
 
 1. まず README.ja.md を読み、この Mac が Apple シリコンで macOS 13 以降であることを確認してください。
 2. ローカル音声（無料・オフライン、ディスク約 3 GB）を使うか、Microsoft Azure だけを使うかを私に聞いてください。
@@ -83,8 +83,8 @@ xcode-select --install
 **2. Yomiko をダウンロード：**
 
 ```bash
-git clone https://github.com/Aptx4869lin/yomiko.git
-cd yomiko
+git clone https://github.com/Aptx4869lin/Yomiko.git
+cd Yomiko
 ```
 
 **3. ローカル音声をダウンロード**（ディスク約 3 GB）。Azure だけを使う場合は不要です。

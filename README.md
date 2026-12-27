@@ -54,7 +54,7 @@ You need a Mac with Apple silicon (M1 or later) and macOS 13 or later.
 If you use a coding agent that can run commands on your Mac, such as Claude Code or Codex, paste this:
 
 ```text
-Install Yomiko on this Mac from https://github.com/Aptx4869lin/yomiko
+Install Yomiko on this Mac from https://github.com/Aptx4869lin/Yomiko
 
 1. Read the README first. Check that this is an Apple silicon Mac with macOS 13 or later.
 2. Ask me whether I want the local voice (free and offline, about 3 GB on disk) or only Microsoft Azure.
@@ -84,8 +84,8 @@ The local voice also needs Python 3.12, from [python.org](https://www.python.org
 **2. Download Yomiko:**
 
 ```bash
-git clone https://github.com/Aptx4869lin/yomiko.git
-cd yomiko
+git clone https://github.com/Aptx4869lin/Yomiko.git
+cd Yomiko
 ```
 
 **3. Download the local voice**, about 3 GB on disk. Skip this if you only want Azure.

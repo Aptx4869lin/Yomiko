@@ -53,7 +53,7 @@ Yomiko 是一个免费的菜单栏小工具，用来朗读你选中的文字。�
 如果你在用能在 Mac 上运行命令的 AI 智能体，例如 Claude Code 或 Codex，把下面这段话复制给它：
 
 ```text
-请在这台 Mac 上安装 Yomiko：https://github.com/Aptx4869lin/yomiko
+请在这台 Mac 上安装 Yomiko：https://github.com/Aptx4869lin/Yomiko
 
 1. 先阅读 README.zh-CN.md，确认这台电脑是 Apple 芯片，系统是 macOS 13 或更高版本。
 2. 问我要用本地语音（免费、离线，约占 3 GB 磁盘空间），还是只用微软 Azure。
@@ -82,8 +82,8 @@ xcode-select --install
 **2. 下载 Yomiko：**
 
 ```bash
-git clone https://github.com/Aptx4869lin/yomiko.git
-cd yomiko
+git clone https://github.com/Aptx4869lin/Yomiko.git
+cd Yomiko
 ```
 
 **3. 下载本地语音**，约占 3 GB 磁盘空间。只想用 Azure 的可以跳过这一步。
