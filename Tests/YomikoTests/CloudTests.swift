@@ -294,7 +294,7 @@ final class MenuTests: XCTestCase {
         func deep(_ m: NSMenu) -> [NSMenuItem] { m.items.flatMap { [$0] + ($0.submenu.map(deep) ?? []) } }
         func has(_ title: String) -> Bool { _ = titles(); return deep(menu).contains { $0.title == title } }
         XCTAssertFalse(titles().contains { $0.hasPrefix("本月用量") })
-        XCTAssertTrue(has("更改快捷键（⌥R）…"))
+        XCTAssertTrue(has("更改快捷键（⌥X）…"))
         app.settings.set("hotKey", HotKey(code: 1, mods: 2048, name: "⌥S").json)
         XCTAssertTrue(has("更改快捷键（⌥S）…"))
 
