@@ -4,7 +4,7 @@
 
 # Yomiko
 
-**Select text anywhere on your Mac, press ⌥X, and hear it.**
+**Select text anywhere on your Mac, press ⌃⌥X, and hear it.**
 
 [简体中文](README.md) | English | [日本語](README.ja.md)
 
@@ -108,7 +108,7 @@ If you skipped step 3, a warning triangle is normal at first; it goes away once 
 
 ## Use
 
-Select some text and press **⌥X** (Option + X). Press it again to stop, or choose *Stop Reading* in the menu.
+Select some text and press **⌃⌥X** (Control + Option + X). Press it again to stop, or choose *Stop Reading* in the menu.
 If you select something else and press it, Yomiko switches to the new text.
 
 The icon in the menu bar shows what is going on:
@@ -157,10 +157,10 @@ Two things to know:
 
 ## Troubleshooting
 
-**⌥X does nothing.** Check that Yomiko is allowed under Accessibility. If it already is, remove it from the list with
+**⌃⌥X does nothing.** Check that Yomiko is allowed under Accessibility. If it already is, remove it from the list with
 the − button and add it again. This is often needed after rebuilding, because macOS sees the new build as a different app.
 
-**⌥X is taken by another app.** Choose another shortcut with *Settings → Change Shortcut…*.
+**⌃⌥X is taken by another app.** Choose another shortcut with *Settings → Change Shortcut…*. Do the same if you use VoiceOver, which reserves ⌃⌥.
 
 **The first reading is slow.** The local model needs about 10 seconds to load at start and after 10 idle minutes.
 
@@ -214,7 +214,7 @@ Interface texts are written in all three languages where they are used, with `tr
 | `azureRegion`, `azureVoices` | | set from the app |
 | `azureSingleVoice` | | multilingual voice for everything; empty for a voice per language |
 | `azureMonthlyLimit` | `500000` | for paid resources: your own limit, or `0` for none |
-| `hotKey` | ⌥X | set from the app |
+| `hotKey` | ⌃⌥X | set from the app |
 
 </details>
 
