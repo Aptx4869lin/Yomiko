@@ -183,7 +183,7 @@ final class UsageTests: XCTestCase {
 final class CloudSpeakerTests: XCTestCase {
     func testPlaysInOrderAndReportsEnd() async {
         var played: [String] = []
-        let s = CloudSpeaker(play: { played.append(text($0)) })
+        let s = CloudSpeaker(play: { played.append(fileText($0)) })
         let done = expectation(description: "done")
         s.onFinish = { XCTAssertNil($0); done.fulfill() }
         let text = String(repeating: "一二三四五六七八九。", count: 150)
@@ -195,7 +195,7 @@ final class CloudSpeakerTests: XCTestCase {
     }
     func testSameTextStopsAndOtherTextReplaces() async throws {
         var played: [String] = [], finished = 0
-        let s = CloudSpeaker(play: { played.append(text($0)); try await Task.sleep(nanoseconds: 300_000_000) })
+        let s = CloudSpeaker(play: { played.append(fileText($0)); try await Task.sleep(nanoseconds: 300_000_000) })
         s.onFinish = { _ in finished += 1 }
         s.toggle("第一段", CloudText.chunks("第一段", oneVoice: false)) { .file(Data($0.pieces[0].text.utf8)) }
         try await Task.sleep(nanoseconds: 50_000_000)
@@ -277,7 +277,7 @@ final class CloudSpeakerTests: XCTestCase {
     }
 }
 
-private func text(_ sound: CloudAudio) -> String {
+private func fileText(_ sound: CloudAudio) -> String {
     if case .file(let d) = sound { return String(decoding: d, as: UTF8.self) } else { return "samples" }
 }
 
