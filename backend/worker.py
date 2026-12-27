@@ -3,13 +3,12 @@
 Exits as soon as stdin closes. The JSON-lines protocol is described in supervisor.py.
 Run `worker.py --check` to test an installation without playing any sound.
 """
+import ctypes
 import json
 import os
 import queue
 import re
-import subprocess
 import sys
-import tempfile
 import threading
 import warnings
 from pathlib import Path
@@ -104,19 +103,28 @@ def split_text(text):
 
 
 def split_with_language(text):
-    """Split into short pieces with their language. The first is kept shorter so that sound starts sooner."""
+    """Split into pieces with their language, each read in one go so that sentences flow naturally.
+
+    Sound starts once the first piece is ready, so that one is short. Each later piece is at most
+    twice as long as the one before, so it is ready before that one has been read.
+    """
     text = re.sub(r"https?://\S+", " ", text)
     text = re.sub(r"[ \t\u00a0]+", " ", text.replace("\r", "\n"))
     # Join lines that were hard-wrapped mid-sentence, as in text copied from PDFs.
     text = re.sub(r"(?<=[A-Za-z,;])\n(?=[a-z])", " ", text)
     sentences = [s.strip() for s in re.split(r"(?<=[。！？!?；;…])|(?<=\.)\s+|\n+|" + SLASH, text)]
     sentences = [s for s in sentences if re.search(r"\w", s)]
-    out = []
+    out, limit = [], 0
     for s, lang in zip(sentences, detect_languages(sentences)):
+        if out and out[-1][1] == lang:
+            joined = join(out[-1][0], s)
+            if len(joined) <= limit:
+                out[-1] = (joined, lang)
+                continue
         while s:
-            limit = 90 if (HAN.search(s) or KANA.search(s)) else 260
-            if not out:
-                limit //= 3
+            # The model takes about 500 phonemes at a time.
+            first, longest = (40, 110) if (HAN.search(s) or KANA.search(s)) else (120, 350)
+            limit = min(max(first, 2 * len(out[-1][0])), longest) if out else first
             if len(s) <= limit:
                 cut = len(s)
             else:
@@ -128,6 +136,29 @@ def split_with_language(text):
             if re.search(r"\w", piece):
                 out.append((piece, lang))
     return out
+
+
+def join(a, b):
+    """Join two sentences. A line without punctuation, such as a title, gets a full stop."""
+    if a[-1].isalnum():
+        a += "." if a[-1].isascii() else "。"
+    return a + (" " if a[-1].isascii() else "") + b
+
+
+def trim(audio, pause):
+    """Replace the silence that the model puts around a piece, over a second in Chinese, with a set pause."""
+    import numpy as np
+    step = RATE // 100
+    frames = audio[:len(audio) // step * step].reshape(-1, step)
+    level = np.sqrt((frames ** 2).mean(axis=1))
+    loud = np.flatnonzero(level > 0.01 * level.max(initial=0))
+    if len(loud):
+        audio = audio[max(loud[0] - 3, 0) * step:(loud[-1] + 6) * step]
+    return np.concatenate([audio, np.zeros(int(pause * RATE), audio.dtype)]).astype(np.float32)
+
+
+class Cancelled(Exception):
+    pass
 
 
 class Engine:
@@ -152,6 +183,14 @@ class Engine:
                 torch.nn.utils.remove_weight_norm(m)
         self.model = model.requires_grad_(False).to(dev)
         self.pipes = {}
+        # Lets a new text or a stop interrupt the model, which can take seconds for a long piece.
+        self.cancelled = lambda: False
+        for m in model.modules():
+            m.register_forward_pre_hook(self._check)
+
+    def _check(self, *_):
+        if self.cancelled():
+            raise Cancelled
 
     def pipe(self, lang):
         if lang not in self.pipes:
@@ -174,26 +213,99 @@ class Engine:
         p = self.pipe(lang)
         pack = p.load_voice(voice)
         ps = self.phonemes(s, lang)
-        for i in range(0, len(ps), 500):
-            chunk = ps[i:i + 500].strip()
+        while ps := ps.strip():
+            cut = len(ps) if len(ps) <= 500 else ps.rfind(" ", 250, 500) + 1 or 500
+            chunk, ps = ps[:cut].strip(), ps[cut:]
             if chunk:
                 yield p.infer(self.model, chunk, pack.to(self.model.device), float(cfg["speed"])).audio.cpu().numpy()
 
 
+class AudioFormat(ctypes.Structure):
+    _fields_ = [("rate", ctypes.c_double)] + [(n, ctypes.c_uint32) for n in (
+        "format", "flags", "packet_bytes", "packet_frames", "frame_bytes", "channels", "bits", "reserved")]
+
+
+class AudioBuffer(ctypes.Structure):
+    _fields_ = [("capacity", ctypes.c_uint32), ("data", ctypes.c_void_p), ("size", ctypes.c_uint32)]
+
+
+class Player:
+    """Plays pieces back to back through one macOS audio queue. Starting a player for each would add gaps."""
+    CALLBACK = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
+    AHEAD = 3  # pieces waiting or playing before write() blocks
+
+    def __init__(self):
+        self.lib = ctypes.CDLL("/System/Library/Frameworks/AudioToolbox.framework/AudioToolbox")
+        self.changed = threading.Condition()
+        self.waiting, self.started, self.closed = 0, False, False
+        self.callback = self.CALLBACK(self._played)  # must stay referenced while the queue exists
+        self.queue = ctypes.c_void_p()
+        # Packed 32-bit float, mono.
+        fmt = AudioFormat(RATE, int.from_bytes(b"lpcm", "big"), 1 | 8, 4, 1, 4, 1, 32, 0)
+        self._call("AudioQueueNewOutput", ctypes.byref(fmt), self.callback, None, None, None,
+                   ctypes.c_uint32(0), ctypes.byref(self.queue))
+
+    def _call(self, name, *args):
+        status = getattr(self.lib, name)(*args)
+        if status:
+            raise OSError(f"{name} failed ({status})")
+
+    def _played(self, _, audio_queue, buffer):
+        self.lib.AudioQueueFreeBuffer(ctypes.c_void_p(audio_queue), ctypes.c_void_p(buffer))
+        with self.changed:
+            self.waiting -= 1
+            self.changed.notify_all()
+
+    def write(self, audio):
+        """Queue float32 samples. Blocks while enough is queued already."""
+        data = audio.tobytes()
+        self._wait(self.AHEAD - 1)
+        with self.changed:
+            if self.closed or not data:
+                return
+            buffer = ctypes.POINTER(AudioBuffer)()
+            self._call("AudioQueueAllocateBuffer", self.queue, ctypes.c_uint32(len(data)), ctypes.byref(buffer))
+            ctypes.memmove(buffer.contents.data, data, len(data))
+            buffer.contents.size = len(data)
+            self._call("AudioQueueEnqueueBuffer", self.queue, buffer, ctypes.c_uint32(0), None)
+            self.waiting += 1
+            if not self.started:
+                self._call("AudioQueueStart", self.queue, None)
+                self.started = True
+
+    def _wait(self, most):
+        with self.changed:
+            self.changed.wait_for(lambda: self.closed or self.waiting <= most)
+
+    def drain(self):
+        """Wait until everything has been played."""
+        self._wait(0)
+
+    def close(self):
+        """Stop at once."""
+        with self.changed:
+            if self.closed:
+                return
+            self.closed = True
+            self.changed.notify_all()
+        # Outside the lock, because this waits for a running callback.
+        self.lib.AudioQueueDispose(self.queue, ctypes.c_ubyte(1))
+
+
 class Speaker:
-    def __init__(self, engine, player="/usr/bin/afplay"):
-        self.engine, self.player = engine, player
+    def __init__(self, engine, player=Player):
+        self.engine, self.new_player = engine, player
         self.lock = threading.Lock()
         self.wake = threading.Condition(self.lock)
-        self.gen, self.job, self.current, self.proc = 0, None, None, None
-        self.tmp = tempfile.TemporaryDirectory(prefix="yomiko-")
+        self.gen, self.job, self.current, self.player = 0, None, None, None
         threading.Thread(target=self.run, daemon=True).start()
 
     def _cancel(self):
         self.gen += 1
         self.job = self.current = None
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
+        if self.player:
+            self.player.close()
+            self.player = None
 
     def speak(self, text):
         with self.lock:
@@ -217,55 +329,34 @@ class Speaker:
                     self.wake.wait()
                 gen, text = self.job
                 self.job = None
-            q = queue.Queue(maxsize=4)
-            t = threading.Thread(target=self.play, args=(gen, q), daemon=True)
-            t.start()
             try:
-                cfg = settings()
-                for s, lang in split_with_language(text):
-                    for audio in self.engine.synth(s, lang, cfg):
-                        if not self.put(q, gen, audio):
-                            break
-                    if gen != self.gen:
-                        break
+                self.read(gen, text)
+            except Cancelled:
+                pass
             except Exception as e:
                 emit(error=f"{type(e).__name__}: {e}")
-            self.put(q, gen, None)
-            t.join()
             with self.lock:
                 if gen == self.gen:
-                    self.current = None
+                    self._cancel()
                     emit(state="idle")
 
-    def put(self, q, gen, item):
-        while gen == self.gen:
-            try:
-                q.put(item, timeout=0.1)
-                return True
-            except queue.Full:
-                pass
-        return False
-
-    def play(self, gen, q):
-        import soundfile as sf
-        n = 0
-        while gen == self.gen:
-            try:
-                audio = q.get(timeout=0.1)
-            except queue.Empty:
-                continue
-            if audio is None:
-                return
-            f = Path(self.tmp.name) / f"{gen}-{n}.wav"
-            n += 1
-            sf.write(f, audio, RATE)
-            with self.lock:
-                if gen != self.gen:
-                    f.unlink()
-                    return
-                self.proc = proc = subprocess.Popen([self.player, str(f)], stdin=subprocess.DEVNULL)
-            proc.wait()
-            f.unlink(missing_ok=True)
+    def read(self, gen, text):
+        """Make each piece while the ones before it play."""
+        self.engine.cancelled = lambda: gen != self.gen
+        cfg, player = settings(), None
+        try:
+            for s, lang in split_with_language(text):
+                pause = 0.15 if s[-1] in "，、：,:" or s[-1].isalnum() else 0.35
+                for audio in self.engine.synth(s, lang, cfg):
+                    with self.lock:
+                        if gen != self.gen:
+                            return
+                        if not player:
+                            player = self.player = self.new_player()
+                    player.write(trim(audio, pause))
+        finally:
+            if player:
+                player.drain()  # also after an error, so that what was made is heard
 
 
 def protocol_stdout():
@@ -297,7 +388,6 @@ def main():
         if "speaker" in box:
             with box["speaker"].lock:
                 box["speaker"]._cancel()
-            box["speaker"].tmp.cleanup()
         os._exit(0)
 
     threading.Thread(target=read_stdin, daemon=True).start()

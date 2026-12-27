@@ -2,7 +2,6 @@
 kokoro==0.9.4
 misaki[en,ja,zh]==0.9.4
 numpy==2.5.2
-soundfile==0.14.0
 spacy==3.8.15
 torch==2.13.0
 transformers==5.15.0
