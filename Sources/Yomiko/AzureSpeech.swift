@@ -90,14 +90,16 @@ struct AzureSpeech {
         }
     }
 
+    /// Text for use inside XML, without the control characters that XML does not allow.
+    static func escape(_ s: String) -> String {
+        let valid = String(String.UnicodeScalarView(s.unicodeScalars.filter {
+            $0.value >= 0x20 && $0.value != 0xFFFE && $0.value != 0xFFFF || $0 == "\n" || $0 == "\t"
+        }))
+        return valid.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "'", with: "&apos;")
+    }
+
     static func ssml(_ chunk: CloudText.Chunk, voice: String, speed: Double) -> String {
-        func escape(_ s: String) -> String {
-            let valid = String(String.UnicodeScalarView(s.unicodeScalars.filter {
-                $0.value >= 0x20 && $0.value != 0xFFFE && $0.value != 0xFFFF || $0 == "\n" || $0 == "\t"
-            }))
-            return valid.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-                .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "'", with: "&apos;")
-        }
         let body = chunk.pieces.map { piece in
             let (open, close) = markup(piece, tagged: chunk.tagged, speed)
             return open + escape(piece.text) + close

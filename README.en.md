@@ -12,7 +12,7 @@
 
 Yomiko is a small, free menu bar app that reads the selected text aloud. By default the speech is made on your own
 Mac by the open [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voice model: no account, no fee, no internet.
-If you prefer, it can use Microsoft Azure voices with your own key instead.
+If you prefer, it can use Microsoft Azure or Speechify voices with your own key instead.
 
 The name comes from the Japanese 読み (*yomi*), "reading".
 
@@ -25,19 +25,19 @@ The name comes from the Japanese 読み (*yomi*), "reading".
 - **Chinese, English and Japanese**, detected automatically, including English words inside Chinese text
 - **Starts quickly**: playback begins while the rest is still being made
 - **Private by default**: with the local voice, the text never leaves your Mac
-- **Light**: the local model is unloaded after 10 idle minutes; with Azure it is not loaded at all
+- **Light**: the local model is unloaded after 10 idle minutes; with a cloud voice it is not loaded at all
 - **Adjustable**: voice, speed, shortcut and menu language (English, Chinese, Japanese) can be changed
 
-## Local or Azure?
+## Local or cloud?
 
-| | Local Kokoro (default) | Microsoft Azure (optional) |
-|---|---|---|
-| Internet | Only during installation | Always |
-| Your text | Stays on your Mac | Is sent to Microsoft |
-| Cost | Free | Free up to 500K (500,000) characters a month on Azure's F0 tier; paid resources work too |
-| Memory | About 0.8 GB while in use | About 13 MB |
-| Disk space | About 3 GB | A few MB |
-| Setup | `make setup` | An Azure account and key |
+| | Local Kokoro (default) | Microsoft Azure (optional) | Speechify (optional) |
+|---|---|---|---|
+| Internet | Only during installation | Always | Always |
+| Your text | Stays on your Mac | Is sent to Microsoft | Is sent to Speechify |
+| Cost | Free | Free up to 500K (500,000) characters a month on Azure's F0 tier; paid resources work too | Free up to 333K (333,000) characters a month; paid plans work too |
+| Memory | About 0.8 GB while in use | About 13 MB | Not measured; the local model is not loaded either |
+| Disk space | About 3 GB | A few MB | A few MB |
+| Setup | `make setup` | An Azure account and key | A Speechify account and key |
 
 Memory was measured on an M1 Mac with 8 GB.
 
@@ -57,14 +57,14 @@ If you use a coding agent that can run commands on your Mac, such as Claude Code
 Install Yomiko on this Mac from https://github.com/Aptx4869lin/Yomiko
 
 1. Read README.en.md first. Check that this is an Apple silicon Mac with macOS 13 or later.
-2. Ask me whether I want the local voice (free and offline, about 3 GB on disk) or only Microsoft Azure.
+2. Ask me whether I want the local voice (free and offline, about 3 GB on disk) or only a cloud voice (Microsoft Azure or Speechify).
 3. Check for the Xcode Command Line Tools and, for the local voice, Python 3.12 or uv.
    Tell me what is missing and ask before installing it.
 4. Clone the repository into a folder I agree to. Run "make setup" only if I want the local voice,
    then run "make install".
 5. Open /Applications/Yomiko.app and tell me how to allow it under
    System Settings > Privacy & Security > Accessibility. I will do that step myself.
-6. Do not ask for my Mac password or Azure key. I will enter them myself, never in this chat.
+6. Do not ask for my Mac password or cloud voice key. I will enter them myself, never in this chat.
 7. If a step fails, show me the error and explain it before trying something else.
 
 When you are done, tell me how to use Yomiko.
@@ -88,7 +88,7 @@ git clone https://github.com/Aptx4869lin/Yomiko.git
 cd Yomiko
 ```
 
-**3. Download the local voice**, about 3 GB on disk. Skip this if you only want Azure.
+**3. Download the local voice**, about 3 GB on disk. Skip this if you only want a cloud voice.
 
 ```bash
 make setup
@@ -105,7 +105,7 @@ make install
 select in other apps.
 
 If you skipped step 3, the cloud voice window opens at first launch. Enter your key as described in
-[Use Azure voices](#use-azure-voices) and Yomiko is ready.
+[Use Azure voices](#use-azure-voices) or [Use Speechify voices](#use-speechify-voices) and Yomiko is ready.
 
 ## Use
 
@@ -130,7 +130,7 @@ macOS and is available in English, Chinese and Japanese.
 
 1. In the [Azure portal](https://portal.azure.com), create a **Speech** resource and choose the **Free F0** pricing tier.
 2. Open its **Keys and Endpoint** page and copy **KEY 1**. Remember the region.
-3. In Yomiko, open *Voice Source → Set Up Cloud Voice…*, choose the same region and paste the key.
+3. In Yomiko, open *Voice Source → Set Up Cloud Voice…*, choose *Microsoft Azure* and the same region and paste the key.
 4. Press *Test* to hear it, then *Save and Use* to switch to Azure.
 
 **Multilingual voice (off by default).** Normally each language has its own voice. For text that mixes languages, choose
@@ -153,12 +153,26 @@ Two things to know:
 - Azure counts each Chinese character, including kanji, as two, so the free quota is about 250,000 of them.
 - The ring counts only what Yomiko sends. If you use the key elsewhere too, correct the number from the menu.
 
+## Use Speechify voices
+
+1. Sign up for or sign in to the [Speechify developer platform](https://platform.speechify.ai/api-keys) and create an API key.
+2. In Yomiko, open *Voice Source → Set Up Cloud Voice…*, choose *Speechify* and paste the key.
+3. Press *Test* to hear it, then *Save and Use* to switch to Speechify.
+
+Yomiko uses the Simba 3.5 model, because Speechify's other models do not support Chinese and Japanese. Its free quota is
+333K characters a month; the 500K that Speechify advertises is for the older models. Each Chinese character or kanji
+counts as one.
+
+The voice menu lists the voices Speechify recommends for each language and any you have cloned yourself. The usage ring
+and monthly limit work as they do for Azure and are counted separately. **Here too, the limit is only a reminder and
+cannot stop Speechify from charging you.**
+
 ## Privacy
 
 - With the local voice, your text is processed on your Mac and never sent anywhere.
-- With Azure, the selected text is sent to Microsoft. This happens only after you set it up and switch to it.
+- With a cloud voice, the selected text is sent to the service you chose: Microsoft or Speechify. This happens only after you set it up and switch to it.
 - Yomiko does not store what it reads, and has no analytics or tracking.
-- The Azure key is kept in the macOS keychain, not in a file.
+- Cloud voice keys are kept in the macOS keychain, not in a file.
 - If an app does not share its selection, Yomiko briefly sends ⌘C and then restores your clipboard.
 
 ## Troubleshooting
@@ -177,7 +191,7 @@ Mac, so check it before sharing.
 
 ## Uninstall
 
-If you used Azure, first press *Delete Key* in its settings window. Quit Yomiko, then delete
+If you used a cloud voice, first press *Delete Key* in its settings window. Quit Yomiko, then delete
 `/Applications/Yomiko.app` and `~/Library/Application Support/Yomiko`.
 
 ---
@@ -192,7 +206,7 @@ make build   # build/Yomiko.app
 
 ```
 Yomiko (Swift)  ──JSON lines──  supervisor.py  ──JSON lines──  worker.py
-menu, shortcut, selection, Azure     starts and unloads             Kokoro, playback
+menu, shortcut, selection, cloud     starts and unloads             Kokoro, playback
 ```
 
 Each process exits when the one before it goes away. The Python processes run only with the local voice, which uses
@@ -210,7 +224,7 @@ Interface texts are written in all three languages where they are used, with `tr
 
 | Key | Default | |
 |---|---|---|
-| `source` | `local` | `local` or `azure` |
+| `source` | `local` | `local`, `azure` or `speechify` |
 | `chineseVoice` | `zf_xiaoni` | local voice, also used for English words inside Chinese text |
 | `englishVoice` | `af_heart` | local voice |
 | `japaneseVoice` | `jf_alpha` | local voice |
@@ -220,13 +234,14 @@ Interface texts are written in all three languages where they are used, with `tr
 | `azureRegion`, `azureVoices` | | set from the app |
 | `azureSingleVoice` | | multilingual voice for everything; empty for a voice per language |
 | `azurePaid`, `azureMonthlyLimit` | | plan and monthly limit of a paid resource, set from the app |
+| `speechifyVoices`, `speechifyPaid`, `speechifyMonthlyLimit` | | Speechify voices, plan and monthly limit, set from the app |
 | `hotKey` | ⌥R | set from the app |
 
 </details>
 
 ## License
 
-[MIT](LICENSE). Yomiko is an independent project, not affiliated with the authors of Kokoro or with Microsoft.
+[MIT](LICENSE). Yomiko is an independent project, not affiliated with the authors of Kokoro, Microsoft or Speechify.
 
 The model and Python packages are downloaded during setup and are not part of this repository. They have their own
 licenses: Kokoro-82M is Apache-2.0, and phonemizer-fork, for example, is GPL-3.0. Check them before distributing a

@@ -3,15 +3,15 @@ import AVFoundation
 /// Reads text chunk by chunk, fetching the next one while the current one plays.
 @MainActor
 final class CloudSpeaker {
-    typealias Fetch = (CloudText.Chunk) async throws -> Data
+    typealias Fetch = (CloudText.Chunk) async throws -> CloudAudio
     var onStart: () -> Void = {}
     var onFinish: (Error?) -> Void = { _ in }
-    var play: (Data) async throws -> Void
+    var play: (CloudAudio) async throws -> Void
     private let player = AudioPlayer()
     private var task: Task<Void, Never>?
     private var current: String?
 
-    init(play: ((Data) async throws -> Void)? = nil) {
+    init(play: ((CloudAudio) async throws -> Void)? = nil) {
         let player = self.player
         self.play = play ?? { try await player.play($0) }
     }
@@ -65,6 +65,14 @@ final class CloudSpeaker {
 final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     private var audio: AVAudioPlayer?
     private var done: CheckedContinuation<Void, Never>?
+    private let samples = SamplePlayer()
+
+    func play(_ sound: CloudAudio) async throws {
+        switch sound {
+        case .file(let data): try await play(data)
+        case .samples(let stream): try await samples.play(stream)
+        }
+    }
 
     func play(_ data: Data) async throws {
         let a = try AVAudioPlayer(data: data)
@@ -76,6 +84,7 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
 
     func stop() {
         audio?.stop()
+        samples.stop()
         finish()
     }
 

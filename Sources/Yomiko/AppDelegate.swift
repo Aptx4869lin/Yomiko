@@ -4,7 +4,7 @@ import Carbon.HIToolbox
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    /// `needsVoice`: neither the local voice nor Azure has been set up yet.
+    /// `needsVoice`: neither the local voice nor a cloud voice has been set up yet.
     enum State { case loading, idle, speaking, needsVoice, failed(String) }
     var state = State.loading { didSet { refreshIcon() } }
     var settings = Settings()
@@ -16,8 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let cloud = CloudSpeaker()
     let preview = AudioPlayer()
     let usage = Usage(url: Paths.usage)
-    var azureKey: String?  // cached after the first keychain read
+    var cloudKeys: [CloudService: String] = [:]  // cached after the first keychain read
     var cloudWindow: NSWindow?
+    var cloudModel: CloudSettingsModel?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let me = NSRunningApplication.current
@@ -112,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func speak(_ text: String) {
-        if usesCloud { return speakWithCloud(text) }
+        if let service { return speakWithCloud(text, service) }
         if case .needsVoice = state {
             startVoice()  // it may have been installed in the meantime
             if case .needsVoice = state { return openCloudSettings() }
@@ -233,18 +234,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             (.chinese, tr("中文音色", "Chinese Voice", "中国語の声")), (.english, tr("英语音色", "English Voice", "英語の声")),
             (.japanese, tr("日语音色", "Japanese Voice", "日本語の声")),
         ]
-        if usesCloud {
+        func addCloudVoices(_ service: CloudService, to sub: NSMenu, enabled: Bool = true) {
+            for (language, title) in languageNames {
+                submenu(title, in: sub, enabled: enabled) { list in
+                    for v in cloudVoices(language, service) {
+                        add(v.title, #selector(pickCloudVoice(_:)), to: list, on: v.name == cloudVoice(language, service),
+                            value: [service.rawValue, language.rawValue, v.name])
+                    }
+                }
+            }
+        }
+        if service == .speechify {
+            submenu(tr("音色", "Voice", "声"), in: menu) { addCloudVoices(.speechify, to: $0) }
+        } else if service == .azure {
             let single = azureSingleVoice, multilingual = multilingualVoices()
             let now = single.map { s in multilingual.first { $0.name == s }?.label ?? s } ?? tr("按语言", "By Language", "言語別")
             submenu(tr("音色：\(now)", "Voice: \(now)", "声：\(now)"), in: menu) { sub in
-                for (language, title) in languageNames {
-                    submenu(title, in: sub, enabled: single == nil) { list in
-                        for v in azureVoices(language) {
-                            add(v.title, #selector(pickAzureVoice(_:)), to: list, on: v.name == azureVoice(language),
-                                value: [language.rawValue, v.name])
-                        }
-                    }
-                }
+                addCloudVoices(.azure, to: sub, enabled: single == nil)
                 sub.addItem(.separator())
                 submenu(tr("多语言音色", "Multilingual Voice", "多言語の声"), in: sub) { list in
                     add(tr("关闭", "Off", "オフ"), #selector(pickSingleVoice(_:)),
