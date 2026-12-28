@@ -40,4 +40,4 @@ PYTHON
 
 echo "==> Checking"
 PYTHONDONTWRITEBYTECODE=1 "$PY" backend/worker.py --check
-echo "Done. Next: make install"
+echo "Done. If Yomiko is already installed, choose Local Kokoro in its menu. Otherwise run: make install"

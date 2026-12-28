@@ -17,7 +17,8 @@ If you prefer, it can use Microsoft Azure or Speechify voices with your own key 
 The name comes from the Japanese 読み (*yomi*), "reading".
 
 > **Before you install:** you can [download the app](#download-the-app), but it has cloud voices only, and macOS blocks
-> it the first time because it is not notarized by Apple. For the local voice, [build it yourself](#do-it-yourself) or
+> it the first time because it is not notarized by Apple. For the local voice, [add it afterwards with a
+> few commands](#add-the-local-voice-to-the-download), without building the app, or
 > [let an AI agent do it](#let-an-ai-agent-do-it).
 
 ## What it does
@@ -72,8 +73,24 @@ For people who only want a cloud voice. No Terminal needed, but you need your ow
 - **After an update, macOS may ask whether Yomiko can use its key in the keychain.** Enter your Mac login password and
   choose *Always Allow*.
 - **There are no automatic updates or reminders.** Check the release page for new versions.
-- **The local voice is not included.** To add it, follow steps 1 to 3 of [Do it yourself](#do-it-yourself), skip step 4,
-  and choose *Local Kokoro* in the menu.
+- **The local voice is not included**, but you can [add it](#add-the-local-voice-to-the-download).
+
+### Add the local voice to the download
+
+You do not have to build the app, but it cannot download the voice by itself yet. You install the Python environment and
+the model in Terminal, about 3 GB on disk.
+
+1. Have the Xcode Command Line Tools (run `xcode-select --install`) and
+   [Python 3.12](https://www.python.org/downloads/macos/) or [uv](https://docs.astral.sh/uv/).
+2. In Terminal, run:
+
+```bash
+git clone https://github.com/Aptx4869lin/Yomiko.git
+cd Yomiko
+make setup
+```
+
+3. In the Yomiko menu, choose *Voice Source → Local Kokoro*.
 
 ### Let an AI agent do it
 
@@ -97,6 +114,8 @@ When you are done, tell me how to use Yomiko.
 ```
 
 ### Do it yourself
+
+This builds the app from source. See [For developers](#for-developers) for how to keep permissions between builds.
 
 **1. Install the tools**, if you do not have them yet. In Terminal:
 

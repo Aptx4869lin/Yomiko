@@ -2,7 +2,7 @@
 
 ## 中文
 
-需要 Apple 芯片的 Mac（M1 或更新）和 macOS 13 或更高版本。安装包**只含云端语音**，需要自己的 Azure 或 Speechify 密钥，不含本地 Kokoro 语音。
+需要 Apple 芯片的 Mac（M1 或更新）和 macOS 13 或更高版本。安装包**只含云端语音**，需要自己的 Azure 或 Speechify 密钥。本地 Kokoro 语音可以[另外加上](https://github.com/Aptx4869lin/Yomiko/blob/main/README.md#给安装包加上本地语音)，不用自己编译。
 
 下载下面的 `Yomiko-*.zip`，解压后把 Yomiko 拖进「应用程序」再打开。
 
@@ -18,7 +18,7 @@
 
 ## English
 
-You need a Mac with Apple silicon (M1 or later) and macOS 13 or later. The download has **cloud voices only**: you need your own Azure or Speechify key, and the local Kokoro voice is not included.
+You need a Mac with Apple silicon (M1 or later) and macOS 13 or later. The download has **cloud voices only**: you need your own Azure or Speechify key. You can [add the local Kokoro voice](https://github.com/Aptx4869lin/Yomiko/blob/main/README.en.md#add-the-local-voice-to-the-download) separately, without building the app.
 
 Download `Yomiko-*.zip` below, unzip it, drag Yomiko to Applications and open it.
 
@@ -34,7 +34,7 @@ The download has not been tested on a clean Mac yet. See the [README](https://gi
 
 ## 日本語
 
-Apple シリコン（M1 以降）の Mac と macOS 13 以降が必要です。ダウンロード版は**クラウド音声専用**です。自分の Azure または Speechify のキーが必要で、ローカル音声 Kokoro は含まれません。
+Apple シリコン（M1 以降）の Mac と macOS 13 以降が必要です。ダウンロード版は**クラウド音声専用**です。自分の Azure または Speechify のキーが必要です。ローカル音声 Kokoro は[あとから追加](https://github.com/Aptx4869lin/Yomiko/blob/main/README.ja.md#ダウンロード版にローカル音声を追加する)でき、ビルドは不要です。
 
 下の `Yomiko-*.zip` をダウンロードして展開し、Yomiko を「アプリケーション」に移動してから開いてください。
 
