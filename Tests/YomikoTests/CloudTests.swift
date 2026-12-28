@@ -187,22 +187,22 @@ final class CloudSpeakerTests: XCTestCase {
         let done = expectation(description: "done")
         s.onFinish = { XCTAssertNil($0); done.fulfill() }
         let text = String(repeating: "一二三四五六七八九。", count: 150)
-        s.toggle(text, CloudText.chunks(text, oneVoice: false)) { .file(Data($0.pieces[0].text.utf8)) }
+        s.start(text, CloudText.chunks(text, oneVoice: false)) { .file(Data($0.pieces[0].text.utf8)) }
         await fulfillment(of: [done], timeout: 5)
         XCTAssertEqual(played.joined(), text)
         XCTAssertGreaterThan(played.count, 2)
         XCTAssertFalse(s.isSpeaking)
     }
-    func testSameTextStopsAndOtherTextReplaces() async throws {
+    func testOtherTextReplacesAndStopEnds() async throws {
         var played: [String] = [], finished = 0
         let s = CloudSpeaker(play: { played.append(fileText($0)); try await Task.sleep(nanoseconds: 300_000_000) })
         s.onFinish = { _ in finished += 1 }
-        s.toggle("第一段", CloudText.chunks("第一段", oneVoice: false)) { .file(Data($0.pieces[0].text.utf8)) }
+        s.start("第一段", CloudText.chunks("第一段", oneVoice: false)) { .file(Data($0.pieces[0].text.utf8)) }
         try await Task.sleep(nanoseconds: 50_000_000)
-        s.toggle("第二段", CloudText.chunks("第二段", oneVoice: false)) { .file(Data($0.pieces[0].text.utf8)) }
+        s.start("第二段", CloudText.chunks("第二段", oneVoice: false)) { .file(Data($0.pieces[0].text.utf8)) }
         try await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertEqual(finished, 0)
-        s.toggle("第二段", CloudText.chunks("第二段", oneVoice: false)) { .file(Data($0.pieces[0].text.utf8)) }
+        s.stop()
         XCTAssertEqual(finished, 1)
         try await Task.sleep(nanoseconds: 400_000_000)
         XCTAssertEqual(played, ["第一段", "第二段"])
@@ -212,7 +212,7 @@ final class CloudSpeakerTests: XCTestCase {
         let s = CloudSpeaker(play: { _ in })
         let done = expectation(description: "done")
         s.onFinish = { XCTAssertEqual($0 as? CloudError, CloudError(message: "x")); done.fulfill() }
-        s.toggle("你好", CloudText.chunks("你好", oneVoice: false)) { _ in throw CloudError(message: "x") }
+        s.start("你好", CloudText.chunks("你好", oneVoice: false)) { _ in throw CloudError(message: "x") }
         await fulfillment(of: [done], timeout: 5)
     }
     func testRealPlayerStopsWithoutHanging() async throws {
@@ -409,7 +409,7 @@ final class MenuTests: XCTestCase {
         guard case .needsVoice = app.state else { return XCTFail("no voice is not an error") }
         XCTAssertEqual(app.cloudWindow?.isVisible, true)
         XCTAssertEqual(titles().filter { !$0.isEmpty && !$0.contains("辅助功能") },
-                       ["还没有可用的语音", "设置云端语音…", "语音来源：未设置", "语速：1.0×", "设置 (Settings)", "退出"])
+                       ["还没有可用的语音", "设置云端语音…", "语音来源：未设置", "语速：1.0×", "选中就读", "设置 (Settings)", "退出"])
         app.use(source: "azure")  // what saving a key does
         XCTAssertEqual(titles().first, "就绪：选中文字后按 ⌥R")
         app.settings.set("source", "local")
@@ -435,9 +435,13 @@ final class MenuTests: XCTestCase {
         XCTAssertNotNil(menu.items.first { $0.title.hasPrefix("本月用量") }?.image)
 
         let main = titles().filter { !$0.isEmpty && !$0.contains("辅助功能") }  // shown only while the permission is missing
-        XCTAssertEqual(main, ["就绪：选中文字后按 ⌥S", "本月用量　16.4%", "语音来源：微软 Azure", "音色：按语言", "语速：1.0×", "设置 (Settings)", "退出"])
+        XCTAssertEqual(main, ["就绪：选中文字后按 ⌥S", "本月用量　16.4%", "语音来源：微软 Azure", "音色：按语言", "语速：1.0×", "选中就读", "设置 (Settings)", "退出"])
         XCTAssertEqual(menu.items.first { $0.title == "设置 (Settings)" }?.submenu?.items.map(\.title),
                        ["更改快捷键（⌥S）…", "界面语言 (Language)"])
+        XCTAssertEqual(menu.items.first { $0.title == "选中就读" }?.state, .off)
+        app.settings.set("readOnSelect", true)
+        XCTAssertEqual(titles().first, "就绪：选中文字就会朗读")
+        XCTAssertEqual(menu.items.first { $0.title == "选中就读" }?.state, .on)
         XCTAssertEqual(menu.items.first { $0.title.hasPrefix("语音来源") }?.submenu?.items.map(\.title), ["本地 Kokoro", "微软 Azure", "Speechify", "", "设置云端语音…"])
         XCTAssertEqual(menu.items.first { $0.title.hasPrefix("音色") }?.submenu?.items.map(\.title), ["中文音色", "英语音色", "日语音色", "", "多语言音色"])
         XCTAssertTrue(has("提醒：日语效果不理想"))

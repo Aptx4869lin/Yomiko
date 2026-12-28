@@ -307,9 +307,10 @@ class Speaker:
             self.player.close()
             self.player = None
 
-    def speak(self, text):
+    def speak(self, text, restart=False):
+        """Read text. The same text again stops it, or starts it over with restart."""
         with self.lock:
-            same = self.current == text
+            same = self.current == text and not restart
             self._cancel()
             if same:
                 return emit(state="idle")
@@ -407,7 +408,7 @@ def main():
         if msg.get("stop"):
             speaker.stop()
         elif text := str(msg.get("text", "")).strip()[:MAX_TEXT]:
-            speaker.speak(text)
+            speaker.speak(text, bool(msg.get("restart")))
 
 
 if __name__ == "__main__":

@@ -15,6 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var busy = false
     let cloud = CloudSpeaker()
     let preview = AudioPlayer()
+    /// Longer texts are read only on request.
+    static let longText = 5000
+    let cache = AudioCache()
+    let watcher = SelectionWatcher()
     let usage = Usage(url: Paths.usage)
     var cloudKeys: [CloudService: String] = [:]  // cached after the first keychain read
     var cloudWindow: NSWindow?
@@ -56,6 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         setUpCloud()
         installEditMenu()
+        watcher.onSelect = { [weak self] in self?.readNewSelection() }
+        watcher.isOn = readsOnSelect
         startSelectedSource()
         if !AXIsProcessTrusted() { askPermission() }
     }
@@ -96,6 +102,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func readSelection() {
         guard !busy else { return }
+        // New text is read without the shortcut then, so the shortcut only has to stop.
+        if readsOnSelect, case .speaking = state { return stop() }
         guard AXIsProcessTrusted() else { askPermission(); return }
         if let s = Selection.viaAccessibility() { speak(s); return }
         busy = true
@@ -112,17 +120,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func speak(_ text: String) {
-        if let service { return speakWithCloud(text, service) }
+    /// Reading the same text again stops it, unless `restart` is set.
+    func speak(_ text: String, restart: Bool = false) {
+        if let service { return speakWithCloud(text, service, restart: restart) }
         if case .needsVoice = state {
             startVoice()  // it may have been installed in the meantime
             if case .needsVoice = state { return openCloudSettings() }
         }
-        voice.send(["text": text])
+        voice.send(["text": text, "restart": restart])
     }
 
     @objc func stop() {
         if usesCloud { cloud.stop() } else { voice.send(["stop": true]) }
+    }
+
+    var readsOnSelect: Bool { settings.raw["readOnSelect"] as? Bool ?? false }
+
+    @objc func toggleReadOnSelect() {
+        settings.set("readOnSelect", !readsOnSelect)
+        watcher.isOn = readsOnSelect
+        if readsOnSelect, !AXIsProcessTrusted() { askPermission() }
+    }
+
+    /// Reads what the mouse just selected. Stays silent when that is nothing, because the mouse is used for much else.
+    private func readNewSelection() {
+        guard AXIsProcessTrusted(), NSApp.modalWindow == nil, !busy else { return }
+        if let s = Selection.viaAccessibility() { return speakNew(s) }
+        guard Selection.canCopyQuietly else { return }
+        busy = true
+        Selection.viaCopy { [weak self] s in
+            self?.busy = false
+            if let s { self?.speakNew(s) }
+        }
+    }
+
+    private func speakNew(_ text: String) {
+        if Self.readsUnasked(text) { speak(text, restart: true) }
+    }
+
+    static func readsUnasked(_ text: String) -> Bool {
+        text.count <= longText && text.contains { $0.isLetter || $0.isNumber }
     }
 
     @objc func askPermission() {
@@ -203,6 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let key = settings.hotKey.name
         switch state {
         case .loading: add(tr("正在加载模型…", "Loading the model…", "モデルを読み込み中…"), nil, to: menu)
+        case .idle where readsOnSelect: add(tr("就绪：选中文字就会朗读", "Ready: select text to hear it", "準備完了：テキストを選択すると読み上げます"), nil, to: menu)
         case .idle: add(hotKeyOK ? tr("就绪：选中文字后按 \(key)", "Ready: select text and press \(key)", "準備完了：テキストを選択して \(key)") : tr("快捷键 \(key) 被占用，请更改", "\(key) is used by another app. Change it.", "\(key) は他のアプリが使用中です。変更してください"), nil, to: menu)
         case .speaking: add(tr("停止朗读", "Stop Reading", "読み上げを停止"), #selector(stop), to: menu)
         case .needsVoice:
@@ -287,6 +325,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 add("\(s)×", #selector(pick(_:)), to: sub, on: abs(s - speed) < 0.001, value: ["speed", s] as [Any])
             }
         }
+        add(tr("选中就读", "Read on Selection", "選択したら読み上げ"), #selector(toggleReadOnSelect), to: menu, on: readsOnSelect)
         menu.addItem(.separator())
 
         // "Settings" and "Language" stay in every version, so that they can be found from any of them.

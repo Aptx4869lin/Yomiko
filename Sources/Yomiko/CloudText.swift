@@ -4,10 +4,10 @@ enum Language: String, CaseIterable { case chinese, english, japanese }
 
 /// Splits text into pieces for a cloud voice, each in one language.
 enum CloudText {
-    struct Piece: Equatable { var text: String; var language: Language }
+    struct Piece: Hashable { var text: String; var language: Language }
 
     /// What one request reads: one language, or several when a single voice reads everything.
-    struct Chunk: Equatable {
+    struct Chunk: Hashable {
         var pieces: [Piece]
         /// Tell the voice the language of each piece. Needed only when the text mixes languages.
         var tagged = false
