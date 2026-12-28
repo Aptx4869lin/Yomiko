@@ -2,13 +2,16 @@
 -include local.mk
 export SIGN_IDENTITY
 
-.PHONY: setup build install run test icon clean
+.PHONY: setup build package install run test icon clean
 
 setup:      ## Create the Python environment and download the model
 	./scripts/setup.sh
 
 build:      ## Build "build/Yomiko.app"
 	./scripts/build_app.sh
+
+package:    ## Build the zip for a public release, always signed ad hoc
+	./scripts/package.sh
 
 install: build  ## Copy the app to /Applications
 	rm -rf "/Applications/Yomiko.app"

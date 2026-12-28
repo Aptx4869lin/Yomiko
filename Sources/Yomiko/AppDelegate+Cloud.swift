@@ -67,9 +67,9 @@ extension AppDelegate {
     private func explainLocalVoice() {
         let a = NSAlert()
         a.messageText = tr("本地语音还没安装", "The local voice is not installed", "ローカル音声はまだインストールされていません")
-        a.informativeText = tr("在终端里进入 Yomiko 的项目文件夹，运行 make setup，约占 3 GB 磁盘空间。装好后再选一次「本地 Kokoro」。",
-                               "In Terminal, go to the Yomiko project folder and run make setup. It takes about 3 GB of disk space. Then choose Local Kokoro again.",
-                               "ターミナルで Yomiko のプロジェクトフォルダに移動し、make setup を実行してください（約 3 GB）。完了後、もう一度「ローカル Kokoro」を選んでください。")
+        a.informativeText = tr("本地语音需要另外安装，约占 3 GB 磁盘空间。请从 github.com/Aptx4869lin/Yomiko 下载源代码，在终端里进入它的文件夹，运行 make setup。装好后再选一次「本地 Kokoro」。",
+                               "The local voice is installed separately and takes about 3 GB of disk space. Download the source code from github.com/Aptx4869lin/Yomiko, go to its folder in Terminal and run make setup. Then choose Local Kokoro again.",
+                               "ローカル音声は別途インストールが必要です（約 3 GB）。github.com/Aptx4869lin/Yomiko からソースコードをダウンロードし、ターミナルでそのフォルダに移動して make setup を実行してください。完了後、もう一度「ローカル Kokoro」を選んでください。")
         NSApp.activate(ignoringOtherApps: true)
         a.runModal()
     }

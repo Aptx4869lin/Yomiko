@@ -16,8 +16,9 @@ If you prefer, it can use Microsoft Azure or Speechify voices with your own key 
 
 The name comes from the Japanese 読み (*yomi*), "reading".
 
-> **Before you install:** there is no ready-made download yet. You build the app yourself with a few commands,
-> or [let an AI agent do it](#let-an-ai-agent-do-it).
+> **Before you install:** you can [download the app](#download-the-app), but it has cloud voices only, and macOS blocks
+> it the first time because it is not notarized by Apple. For the local voice, [build it yourself](#do-it-yourself) or
+> [let an AI agent do it](#let-an-ai-agent-do-it).
 
 ## What it does
 
@@ -45,9 +46,34 @@ Memory was measured on an M1 Mac with 8 GB.
 
 You need a Mac with Apple silicon (M1 or later) and macOS 13 or later.
 
-> **Not fully tested:** the complete installation, `make setup` in particular, has not yet been run from start to
-> finish on a clean Mac. Building the app from a fresh copy has been tested. If a step fails, please open an issue
+> **Not fully tested:** neither the download nor the complete installation from source, `make setup` in particular, has
+> been tried from start to finish on a clean Mac. Building the app from a fresh copy has been tested. If a step fails, please open an issue
 > with the error message.
+
+### Download the app
+
+For people who only want a cloud voice. No Terminal needed, but you need your own [Azure](#use-azure-voices) or
+[Speechify](#use-speechify-voices) key.
+
+1. Download `Yomiko-*.zip` from the [release page](https://github.com/Aptx4869lin/Yomiko/releases/latest), unzip it and drag Yomiko to
+   Applications.
+2. Open Yomiko. macOS says that it cannot verify the app. Close the message.
+3. Go to *System Settings → Privacy & Security*, scroll down to Yomiko, click *Open Anyway* and confirm.
+4. Allow Yomiko under *System Settings → Privacy & Security → Accessibility*, then enter your cloud voice key in the
+   window that opens.
+
+**Known issues with the download.** Notarization needs a paid Apple developer account, and this app does not have it, so:
+
+- **macOS blocks it the first time**, and you have to allow it as in step 3. Do this only for a file from this
+  repository's release page.
+- **After every update you usually have to allow it again, and renew the Accessibility permission**, because macOS sees
+  the new version as a different app. If Yomiko is already listed but does nothing, remove it with the − button and add
+  it again.
+- **After an update, macOS may ask whether Yomiko can use its key in the keychain.** Enter your Mac login password and
+  choose *Always Allow*.
+- **There are no automatic updates or reminders.** Check the release page for new versions.
+- **The local voice is not included.** To add it, follow steps 1 to 3 of [Do it yourself](#do-it-yourself), skip step 4,
+  and choose *Local Kokoro* in the menu.
 
 ### Let an AI agent do it
 
@@ -207,6 +233,7 @@ If you used a cloud voice, first press *Delete Key* in its settings window. Quit
 make test    # all tests; no model, network or API key needed
 make run     # build, install and restart the app
 make build   # build/Yomiko.app
+make package # the zip for a public release
 ```
 
 ```
@@ -219,6 +246,10 @@ the CPU; the GPU is slightly faster but needs about 2.2 GB.
 
 The app is signed ad hoc by default. To keep the Accessibility permission between builds, sign with your own
 certificate: put `SIGN_IDENTITY = Apple Development: …` in `local.mk`, which git ignores.
+
+To publish a version, update `VERSION`, merge it into `main` and push a matching tag, such as `v0.1.0`. GitHub Actions
+then tests, packs and publishes it. Public downloads are always signed ad hoc, because the name of a personal
+certificate contains an email address.
 
 Interface texts are written in all three languages where they are used, with `tr("中文", "English", "日本語")`.
 
