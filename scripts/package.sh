@@ -8,7 +8,9 @@ SIGN_IDENTITY=- ./scripts/build_app.sh
 APP="build/Yomiko.app"
 ZIP="build/Yomiko-$(cat VERSION).zip"
 codesign --verify --strict "$APP"
-codesign -dv "$APP" 2>&1 | grep -q '^Signature=adhoc$' || { echo "The app is not signed ad hoc." >&2; exit 1; }
+# Not piped into "grep -q", which can stop codesign early and then fails under pipefail.
+SIGNATURE="$(codesign -dv "$APP" 2>&1)"
+[[ "$SIGNATURE" == *"Signature=adhoc"* ]] || { echo "The app is not signed ad hoc." >&2; exit 1; }
 rm -f "$ZIP"
 ditto -c -k --norsrc --keepParent "$APP" "$ZIP"
 echo "Packed $ZIP"
