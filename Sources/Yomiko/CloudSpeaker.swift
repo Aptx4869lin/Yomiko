@@ -18,9 +18,8 @@ final class CloudSpeaker {
 
     var isSpeaking: Bool { current != nil }
 
-    /// Reading the same text again stops it, like the local voice.
-    func toggle(_ text: String, _ chunks: [CloudText.Chunk], fetch: @escaping Fetch) {
-        if current == text { return stop() }
+    /// Reads from the beginning, replacing what is being read.
+    func start(_ text: String, _ chunks: [CloudText.Chunk], fetch: @escaping Fetch) {
         cancel()
         guard !chunks.isEmpty else { return onFinish(nil) }
         current = text

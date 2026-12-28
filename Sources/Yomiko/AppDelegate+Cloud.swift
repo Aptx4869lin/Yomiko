@@ -82,11 +82,13 @@ extension AppDelegate {
         return cloudKeys[s]
     }
 
-    private func synthesizer(_ s: CloudService, key: String, region: String) -> (CloudText.Chunk, Double) async throws -> CloudAudio {
-        let single = s == .azure ? azureSingleVoice : nil
-        let voices = Dictionary(uniqueKeysWithValues: Language.allCases.map { ($0, single ?? cloudVoice($0, s)) })
-        return { [usage] chunk, speed in
-            let voice = voices[chunk.pieces[0].language]!
+    private func cloudVoice(for chunk: CloudText.Chunk, _ s: CloudService) -> String {
+        (s == .azure ? azureSingleVoice : nil) ?? cloudVoice(chunk.pieces[0].language, s)
+    }
+
+    private func synthesizer(_ s: CloudService, key: String, region: String) -> (AudioCache.Key) async throws -> CloudAudio {
+        { [usage] sound in
+            let (chunk, voice, speed) = (sound.chunk, sound.voice, sound.speed)
             return try await Self.metered(s.billableCharacters(chunk, speed: speed), usage, s) {
                 switch s {
                 case .azure: return .file(try await AzureSpeech(key: key, region: region).synthesize(chunk, voice: voice, speed: speed))
@@ -96,8 +98,8 @@ extension AppDelegate {
         }
     }
 
-    func speakWithCloud(_ text: String, _ service: CloudService) {
-        if cloud.isReading(text) { return cloud.stop() }
+    func speakWithCloud(_ text: String, _ service: CloudService, restart: Bool = false) {
+        if !restart, cloud.isReading(text) { return cloud.stop() }
         settings = Settings()
         let name = service.name
         guard let key = savedKey(service) else {
@@ -106,10 +108,14 @@ extension AppDelegate {
         }
         let speed = self.speed, limit = limit(service)
         let chunks = CloudText.chunks(text, oneVoice: service == .azure && azureSingleVoice != nil)
-        let cost = chunks.reduce(0) { $0 + service.billableCharacters($1, speed: speed) }
-        if text.count > 5000,
+        func sound(_ chunk: CloudText.Chunk) -> AudioCache.Key {
+            .init(service: service, voice: cloudVoice(for: chunk, service), speed: speed, chunk: chunk)
+        }
+        let sounds = Dictionary(chunks.map { ($0, sound($0)) }) { first, _ in first }
+        let cost = cache.cost(of: chunks.map { sounds[$0]! })
+        if text.count > Self.longText, cost > 0,
            !confirm(tr("这段文字有 \(text.count) 个字", "This text has \(text.count) characters", "このテキストは \(text.count) 文字あります"), tr("会用掉约 \(Usage.short(cost)) 字符的 \(name) 额度。确定要朗读吗？", "Reading it uses about \(Usage.short(cost)) characters of your \(name) quota. Read it?", "\(name) の利用枠を約 \(Usage.short(cost)) 文字使います。読み上げますか？"), tr("朗读", "Read", "読み上げる")) { return }
-        if usage.wouldExceed(cost, service: service.rawValue, limit: limit) {
+        if cost > 0, usage.wouldExceed(cost, service: service.rawValue, limit: limit) {
             let used = usage[service.rawValue].used
             let numbers = tr("已用 \(Usage.short(used))，这次约需 \(Usage.short(cost))，上限 \(Usage.short(limit))。",
                              "\(Usage.short(used)) used, about \(Usage.short(cost)) needed now, limit \(Usage.short(limit)). ",
@@ -122,7 +128,10 @@ extension AppDelegate {
             usage[service.rawValue].allowOver = true
         }
         let synthesize = synthesizer(service, key: key, region: azureRegion)
-        cloud.toggle(text, chunks) { try await synthesize($0, speed) }
+        cloud.start(text, chunks) { [cache] chunk in
+            let sound = sounds[chunk]!
+            return try await cache.audio(sound) { try await synthesize(sound) }
+        }
     }
 
     /// Counts characters when they are sent and takes them back if the service rejects the request.
@@ -174,7 +183,9 @@ extension AppDelegate {
             let sample = tr("你好，这是 \(s.name) 的声音。", "Hello, this is a voice from \(s.name).", "こんにちは。\(s.name) の音声です。")
             let language: Language = [.zh: .chinese, .en: .english, .ja: .japanese][InterfaceLanguage.current]!
             let synthesize = self.synthesizer(s, key: try resolve(typed, s), region: region)
-            try await self.preview.play(try await synthesize(CloudText.Chunk(pieces: [.init(text: sample, language: language)]), 1))
+            // Not from the cache, because this also checks the key and region.
+            let chunk = CloudText.Chunk(pieces: [.init(text: sample, language: language)])
+            try await self.preview.play(try await synthesize(.init(service: s, voice: self.cloudVoice(for: chunk, s), speed: 1, chunk: chunk)))
         }, save: { [weak self] s, typed, region, limit in
             guard let self else { return }
             let key = try resolve(typed, s)

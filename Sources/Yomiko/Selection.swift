@@ -18,6 +18,9 @@ enum Selection {
         return s
     }
 
+    /// Finder answers ⌘C with files, or with a beep when none are selected.
+    static var canCopyQuietly: Bool { NSWorkspace.shared.frontmostApplication?.bundleIdentifier != "com.apple.finder" }
+
     /// Fallback for apps that do not expose their selection: send ⌘C, then restore the clipboard.
     static func viaCopy(_ done: @escaping (String?) -> Void) {
         let pb = NSPasteboard.general

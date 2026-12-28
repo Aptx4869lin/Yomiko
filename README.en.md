@@ -112,6 +112,10 @@ If you skipped step 3, the cloud voice window opens at first launch. Enter your 
 Select some text and press **⌥R** (Option + R). Press it again to stop, or choose *Stop Reading* in the menu.
 If you select something else and press it, Yomiko switches to the new text.
 
+**Read on Selection (off by default).** Turn it on in the menu, and text is read as soon as you select it with the mouse, by dragging or by
+double- or triple-clicking. Select the same text again to hear it from the beginning, and press ⌥R to stop. Text longer than 5,000 characters
+is read only with ⌥R. Text that you select just to copy is read too, and with a cloud voice it is sent to the service and counts toward your quota, so turn this on only when you need it.
+
 The icon in the menu bar shows what is going on:
 
 | Icon | Meaning |
@@ -171,7 +175,8 @@ cannot stop Speechify from charging you.**
 
 - With the local voice, your text is processed on your Mac and never sent anywhere.
 - With a cloud voice, the selected text is sent to the service you chose: Microsoft or Speechify. This happens only after you set it up and switch to it.
-- Yomiko does not store what it reads, and has no analytics or tracking.
+- Yomiko does not write what it reads to disk, and has no analytics or tracking.
+- Sound from a cloud voice stays in memory (up to 50 MB), so reading the same text again sends nothing and costs nothing. It is cleared after 10 idle minutes and when you quit.
 - Cloud voice keys are kept in the macOS keychain, not in a file.
 - If an app does not share its selection, Yomiko briefly sends ⌘C and then restores your clipboard.
 
@@ -230,6 +235,7 @@ Interface texts are written in all three languages where they are used, with `tr
 | `japaneseVoice` | `jf_alpha` | local voice |
 | `speed` | `1.0` | |
 | `language` | `auto` | menu language: `auto`, `en`, `zh` or `ja` |
+| `readOnSelect` | `false` | read text as soon as it is selected |
 | `idleMinutes` | `10` | unload the local model after this long; `0` keeps it loaded |
 | `azureRegion`, `azureVoices` | | set from the app |
 | `azureSingleVoice` | | multilingual voice for everything; empty for a voice per language |

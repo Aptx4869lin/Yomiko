@@ -109,7 +109,7 @@ class Keeper:
                                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)  # audible hint: loading again
                     self.start()
                 if self.ready:
-                    self.send({"text": text})
+                    self.send({"text": text, "restart": bool(msg.get("restart"))})
                 else:
                     self.pending = text
                     emit({"state": "speaking"})

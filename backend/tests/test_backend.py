@@ -129,6 +129,13 @@ class Reading(unittest.TestCase):
         self.wait(lambda: FakePlayer.played[-1] == "next" and self.events[-1] == {"state": "idle"})
         self.assertFalse(any("error" in e for e in self.events))
 
+    def test_restart_reads_the_same_text_from_the_beginning(self):
+        self.speaker.speak("wait")
+        self.wait(lambda: FakePlayer.played)
+        self.speaker.speak("wait", restart=True)
+        self.wait(lambda: len(FakePlayer.played) == 2)
+        self.assertEqual(self.events[-1], {"state": "speaking"})
+
 
 FAKE_WORKER = textwrap.dedent("""
     import json, sys, time
